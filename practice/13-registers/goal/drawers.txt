@@ -1,0 +1,4 @@
+HELLO
+good evening
+BYE
+good night

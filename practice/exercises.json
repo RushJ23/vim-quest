@@ -1,0 +1,190 @@
+[
+  {
+    "n": 1,
+    "slug": "modes",
+    "title": "Open, type, save, leave",
+    "task": "Finish the note so it says who you are travelling with, then save and quit.",
+    "hint": "A, then Esc, then :wq",
+    "solution": "A and Tilde<Esc>:wq<CR>",
+    "files": [
+      "note.txt"
+    ]
+  },
+  {
+    "n": 2,
+    "slug": "hjkl",
+    "title": "Walk to the holes",
+    "task": "Three words lost their middle letter. Walk there with counts and put it back with i.",
+    "hint": "4j is four lines. The ruler at the bottom right shows line,column.",
+    "solution": "2lia<Esc>4jia<Esc>4jia<Esc>:wq<CR>",
+    "files": [
+      "words.txt"
+    ]
+  },
+  {
+    "n": 3,
+    "slug": "words",
+    "title": "Hop and add",
+    "task": "Add an s to: lamp, moth, key. Use e to land on the end of a word, then a.",
+    "hint": "e e to the second word, then a",
+    "solution": "2eas<Esc>2eas<Esc>2eas<Esc>:wq<CR>",
+    "files": [
+      "list.txt"
+    ]
+  },
+  {
+    "n": 4,
+    "slug": "lines",
+    "title": "Top, bottom, both ends",
+    "task": "Put START at the top of the file as its own first line, END after the last line, and a full stop at the end of line 5.",
+    "hint": "G and o, gg and O, 5G and A",
+    "solution": "5GA.<Esc>GoEND<Esc>ggOSTART<Esc>:wq<CR>",
+    "files": [
+      "poem.txt"
+    ]
+  },
+  {
+    "n": 5,
+    "slug": "find",
+    "title": "Point at it",
+    "task": "Delete the three stray # signs. f# finds the next one, ; repeats.",
+    "hint": "f#x then ;x",
+    "solution": "f#x;x;x:wq<CR>",
+    "files": [
+      "line.txt"
+    ]
+  },
+  {
+    "n": 6,
+    "slug": "delete",
+    "title": "Prune",
+    "task": "Remove the duplicate import, the debug lines, and the extra bracket.",
+    "hint": "dd, 2dd, x. u if you slip.",
+    "solution": "jdd2j2ddf(x:wq<CR>",
+    "files": [
+      "prune.py"
+    ]
+  },
+  {
+    "n": 7,
+    "slug": "operators",
+    "title": "Verbs and distances",
+    "task": "Make the two lines right, then put them in order: first, second.",
+    "hint": "dw, cw, D, then ddp",
+    "solution": "dwwcwsecond<Esc>j0wcwfirst<Esc>f D:1<CR>ddp:wq<CR>",
+    "files": [
+      "steps.txt"
+    ]
+  },
+  {
+    "n": 8,
+    "slug": "text-objects",
+    "title": "Say which box",
+    "task": "Change the string to \"warm\", empty the call, and rename the function to glow.",
+    "hint": "ci\" ci( ciw. In real Vim you must be inside or before the quotes.",
+    "solution": "wciwglow<Esc>jci\"warm<Esc>j^f(di(:wq<CR>",
+    "files": [
+      "box.js"
+    ]
+  },
+  {
+    "n": 9,
+    "slug": "dot",
+    "title": "Once, then dot",
+    "task": "Every line needs a comma at the end.",
+    "hint": "A,Esc once. Then j and a dot.",
+    "solution": "A,<Esc>j.j.j.j.:wq<CR>",
+    "files": [
+      "items.txt"
+    ]
+  },
+  {
+    "n": 10,
+    "slug": "visual",
+    "title": "A rectangle",
+    "task": "Comment out the three smoke lines with \"# \" in one go.",
+    "hint": "Ctrl-v, 2j, I",
+    "solution": "j<C-v>2jI# <Esc>:wq<CR>",
+    "files": [
+      "block.py"
+    ]
+  },
+  {
+    "n": 11,
+    "slug": "search",
+    "title": "Hunt the FIXMEs",
+    "task": "Delete every line that contains FIXME.",
+    "hint": "/FIXME, dd, then n and dot",
+    "solution": "/FIXME<CR>ddn.n.:wq<CR>",
+    "files": [
+      "todo.txt"
+    ]
+  },
+  {
+    "n": 12,
+    "slug": "substitute",
+    "title": "Dye it",
+    "task": "Turn every \"ink\" into \"jam\", in the whole file.",
+    "hint": ":%s, and mind the g",
+    "solution": ":%s/ink/jam/g<CR>:wq<CR>",
+    "files": [
+      "ink.txt"
+    ]
+  },
+  {
+    "n": 13,
+    "slug": "registers",
+    "title": "Two drawers",
+    "task": "Put the greeting under HELLO and the farewell under BYE, and delete the scrap lines at the top.",
+    "hint": "\"add and \"bdd cut into drawers a and b",
+    "solution": "\"add\"bddj\"apG\"bp:1<CR>dd:wq<CR>",
+    "files": [
+      "drawers.txt"
+    ]
+  },
+  {
+    "n": 14,
+    "slug": "macros",
+    "title": "Teach the quill",
+    "task": "Turn each line into a Python tuple, like (\"lamp\", 3),",
+    "hint": "Record one line with qa, end with j0, then 5@a",
+    "solution": "qaI(\"<Esc>f a<BS>\", <Esc>A),<Esc>j0q5@a:wq<CR>",
+    "files": [
+      "rows.txt"
+    ]
+  },
+  {
+    "n": 15,
+    "slug": "marks",
+    "title": "Leave a ribbon",
+    "task": "Mark the line \"cut from here\", go to \"to here\", and delete the whole stretch, both lines included.",
+    "hint": "ma, then /to here, then d'a",
+    "solution": "jma/to here<CR>d'a:wq<CR>",
+    "files": [
+      "ribbon.txt"
+    ]
+  },
+  {
+    "n": 16,
+    "slug": "windows",
+    "title": "Two files at once",
+    "task": "Copy the secret line from recipe.txt to the end of letter.txt.",
+    "hint": "Vim opens letter.txt. :sp recipe.txt, yank, Ctrl-w j, put. Then :wqa",
+    "solution": ":sp recipe.txt<CR>jyy<C-w>jGp:wqa<CR>",
+    "files": [
+      "letter.txt",
+      "recipe.txt"
+    ]
+  },
+  {
+    "n": 17,
+    "slug": "real-file",
+    "title": "A real file",
+    "task": "Everything at once: drop the unused import and debug prints, rename tmp to total, fix the string, move the return to the end.",
+    "hint": "Read goal/orders.py side by side: :vs ../../17-real-file/goal/orders.py",
+    "solution": "jdd:%s/tmp/total/g<CR>:g/debug/d<CR>/return<CR>ddp/bad<CR>ciwgood<Esc>:wq<CR>",
+    "files": [
+      "orders.py"
+    ]
+  }
+]

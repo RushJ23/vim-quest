@@ -1,0 +1,5 @@
+light()
+# smoke(1)
+# smoke(2)
+# smoke(3)
+read()
