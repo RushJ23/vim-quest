@@ -1,0 +1,245 @@
+/**
+ * One Vim window: a CodeMirror 6 editor driven by @replit/codemirror-vim.
+ *
+ * Every key goes through `press`, whether it came from the player's keyboard, a stored
+ * solution in a unit test, or the solver. That is what lets the tests promise that each
+ * level can be finished with exactly the keys we show the player.
+ */
+import { history } from '@codemirror/commands';
+import { EditorSelection, EditorState, type Extension, type Text, type TransactionSpec } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+import { Vim, getCM, vim } from '@replit/codemirror-vim';
+import { patchEngine } from './patches';
+
+export interface Spot { line: number; ch: number }
+export type Mode = 'normal' | 'insert' | 'replace' | 'visual' | 'visual line' | 'visual block';
+export interface CmdLine { prefix: string; text: string }
+
+/**
+ * An in-game clipboard. The engine talks to navigator.clipboard for "+, which would raise a
+ * browser permission prompt mid-level, so we stand in for it. `then` runs synchronously so a
+ * paste is finished by the time `press` returns.
+ */
+export const clipboard = { text: '' };
+export function installClipboard() {
+  const fake = {
+    writeText: (t: string) => { clipboard.text = t; return Promise.resolve(); },
+    readText: () => ({ then: (f: (t: string) => void) => f(clipboard.text) }),
+  };
+  Object.defineProperty(navigator, 'clipboard', { value: fake, configurable: true });
+}
+
+/** Registers, macros and searches are global in Vim. Wipe them so levels start clean. */
+export function resetVim() {
+  (Vim as any).resetVimGlobalState_();
+  Vim.setOption('pcre', false); // use Vim's own regex flavour, not JavaScript's
+  clipboard.text = '';
+}
+
+const vimGlobal = () => (Vim as any).getVimGlobalState_();
+export const isRecording = (): boolean => !!vimGlobal().macroModeState.isRecording;
+export const recordingInto = (): string => vimGlobal().macroModeState.latestRegister ?? '';
+
+export function register(name: string): string {
+  if (name === '+') return clipboard.text;
+  return vimGlobal().registerController.registers[name]?.toString() ?? '';
+}
+export function setRegister(name: string, text: string) {
+  if (name === '+') clipboard.text = text;
+  vimGlobal().registerController.getRegister(name).setText(text, text.endsWith('\n'));
+}
+
+patchEngine();
+
+export class Pane {
+  readonly view: EditorView;
+  /** Last message the engine printed, e.g. "No matches for ...". */
+  message = '';
+  /** Handles the ":" commands the engine does not have (:q, :e, :sp ...). */
+  ex?: { owns: (line: string) => boolean; run: (line: string) => void };
+
+  constructor(text: string, cursor: Spot = { line: 0, ch: 0 }, parent?: HTMLElement, private extra: Extension = []) {
+    this.view = new EditorView({ parent, state: this.makeState(text) });
+    this.setCursor(cursor);
+  }
+
+  private makeState(text: string) {
+    return EditorState.create({
+      doc: text,
+      extensions: [
+        vim(),
+        history({ newGroupDelay: 0 }), // grouping is done by hand, see edit()
+        EditorState.allowMultipleSelections.of(true), // needed for visual block
+        EditorView.editable.of(false), // keys arrive through press(), never through the DOM
+        keymap.of([
+          { key: 'Backspace', run: () => this.erase(-1) },
+          { key: 'Delete', run: () => this.erase(1) },
+        ]),
+        this.extra,
+      ],
+    });
+  }
+
+  get cm(): any { return getCM(this.view); }
+  private get vimState(): any { return this.cm.state.vim; }
+
+  get text(): string { return this.view.state.doc.toString(); }
+  get lines(): string[] { return this.text.split('\n'); }
+
+  get cursor(): Spot {
+    const v = this.vimState;
+    if (v?.visualMode && v.sel?.head) {
+      const { line, ch } = v.sel.head;
+      return { line, ch };
+    }
+    const p = this.cm.getCursor();
+    return { line: p.line, ch: p.ch };
+  }
+  setCursor(s: Spot) {
+    this.cm.setCursor(s.line, s.ch);
+    if (this.vimState) this.vimState.lastHPos = s.ch;
+  }
+
+  get mode(): Mode {
+    const v = this.vimState;
+    if (v.insertMode) return this.cm.state.overwrite ? 'replace' : 'insert';
+    if (v.visualMode) return v.visualLine ? 'visual line' : v.visualBlock ? 'visual block' : 'visual';
+    return 'normal';
+  }
+
+  /** True when Vim is waiting for the rest of a command (after d, 3, f, " and so on). */
+  get isPending(): boolean {
+    const i = this.vimState.inputState;
+    return !!(i.operator || i.keyBuffer.length || i.prefixRepeat.length || i.motionRepeat.length || i.registerName);
+  }
+  /** True when the very next key starts a new command or motion, not an argument such as f{x}. */
+  get atCommandStart(): boolean {
+    return this.mode !== 'insert' && this.mode !== 'replace' && !this.cmdline
+      && !this.vimState.inputState.keyBuffer.some((k: string) => !/\d/.test(k));
+  }
+
+  private get input(): HTMLInputElement | null {
+    return this.cm.state.dialog?.querySelector?.('input') ?? null;
+  }
+  get cmdline(): CmdLine | null {
+    const input = this.input;
+    if (!input) return null;
+    return { prefix: input.parentElement?.textContent ?? '', text: input.value };
+  }
+
+  /** The document when the current command began, so an insert session undoes as one step. */
+  private before: Text | null = null;
+  /** Where a visual-block I or A began. Vim returns there on Esc. */
+  private blockHome: Spot | null = null;
+
+  press(key: string) {
+    this.message = '';
+    const input = this.input;
+    if (!input && this.mode === 'normal' && !this.isPending) this.before = this.view.state.doc;
+    if (input) this.pressInCmdline(input, key);
+    else this.pressInBuffer(key);
+    if (this.cm) this.message = this.takeNotification(); // no cm: that key closed this window
+  }
+
+  private pressInBuffer(key: string) {
+    const inserting = this.vimState.insertMode;
+    if (inserting && (key === '<BS>' || key === '<Del>')) {
+      // The engine records deletions for "." by listening to real keydown events.
+      const name = key === '<BS>' ? 'Backspace' : 'Delete';
+      this.view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      return;
+    }
+    const block = this.mode === 'visual block' ? this.vimState.sel : null;
+    const handled = Vim.multiSelectHandleKey(this.cm, key, 'user');
+    if (block && this.vimState.insertMode && 'IA'.includes(key)) {
+      const { anchor, head } = block;
+      this.blockHome = { line: Math.min(anchor.line, head.line), ch: Math.min(anchor.ch, head.ch) };
+    }
+    if (inserting && key === '<Esc>' && this.blockHome) {
+      this.setCursor(this.blockHome);
+      this.blockHome = null;
+    }
+    if (handled || !inserting) return;
+    if (key === '<CR>') this.edit('\n' + /^\s*/.exec(this.lines[this.cursor.line])![0]);
+    else if (key === '<Tab>') this.edit('  ');
+    else if (key.length === 1) {
+      if (this.cm.state.overwrite) this.cm.overWriteSelection(key);
+      else this.edit(key);
+    }
+  }
+
+  /** compose events join the previous undo step, compose.start opens a new one. */
+  private dispatchEdit(spec: TransactionSpec) {
+    const fresh = this.before === this.view.state.doc;
+    this.view.dispatch(this.view.state.update(spec, { userEvent: fresh ? 'input.type.compose.start' : 'input.type.compose' }));
+  }
+  private edit(text: string) { this.dispatchEdit(this.view.state.replaceSelection(text)); }
+
+  private erase(dir: -1 | 1): boolean {
+    const { state } = this.view;
+    this.dispatchEdit(state.changeByRange((r) => {
+      const from = r.empty ? Math.max(0, dir < 0 ? r.head - 1 : r.head) : r.from;
+      const to = r.empty ? Math.min(state.doc.length, dir < 0 ? r.head : r.head + 1) : r.to;
+      return { changes: { from, to }, range: EditorSelection.cursor(from) };
+    }));
+    return true;
+  }
+
+  private pressInCmdline(input: HTMLInputElement, key: string) {
+    const names: Record<string, [string, number]> = {
+      '<CR>': ['Enter', 13], '<Esc>': ['Escape', 27], '<BS>': ['Backspace', 8],
+      '<Up>': ['ArrowUp', 38], '<Down>': ['ArrowDown', 40],
+    };
+    const [name, keyCode] = names[key] ?? [key, 0];
+    const ctrl = /^<C-(.)>$/.exec(key);
+    const init = { key: ctrl ? ctrl[1] : name, ctrlKey: !!ctrl, bubbles: true, cancelable: true };
+    const event = (type: string) => {
+      const e = new KeyboardEvent(type, init);
+      Object.defineProperty(e, 'keyCode', { value: keyCode });
+      return e;
+    };
+    const command = this.cmdline!;
+    if (key === '<CR>' && command.prefix === ':' && this.ex?.owns(command.text)) {
+      // Close the prompt first: the command may swap this pane's buffer.
+      this.pressInCmdline(input, '<Esc>');
+      this.ex.run(command.text);
+      return;
+    }
+    const proceed = input.dispatchEvent(event('keydown'));
+    if (proceed && this.input === input) {
+      if (key.length === 1) input.value += key;
+      else if (key === '<BS>') input.value = input.value.slice(0, -1);
+    }
+    if (this.input === input) input.dispatchEvent(event('keyup'));
+    // Vim parks the cursor at the start of the last line that :s changed.
+    if (key === '<CR>' && !this.input && command.prefix === ':' && /^[^a-z]*(s|&)\b/.test(command.text)) {
+      const { line } = this.cursor;
+      this.setCursor({ line, ch: /^\s*/.exec(this.lines[line])![0].length });
+    }
+  }
+
+  private takeNotification(): string {
+    const close = this.cm.state.currentNotificationClose;
+    const el = this.view.dom.querySelector('.cm-vim-message');
+    const text = el?.textContent ?? '';
+    if (close) close();
+    return text;
+  }
+
+  /** Swap in another buffer, as :e and :b do. */
+  loadState(state: EditorState) {
+    const old = this.vimState;
+    this.view.setState(state);
+    this.adoptRepeat(old);
+  }
+  loadText(text: string) { this.loadState(this.makeState(text)); this.setCursor({ line: 0, ch: 0 }); }
+
+  /** The dot command follows you between files and windows. */
+  adoptRepeat(from: Pane | any) {
+    const old = from instanceof Pane ? from.vimState : from;
+    this.vimState.lastEditInputState = old.lastEditInputState;
+    this.vimState.lastEditActionCommand = old.lastEditActionCommand;
+  }
+
+  destroy() { this.view.destroy(); }
+}
