@@ -7,7 +7,7 @@ A free, offline browser game that teaches Vim by playing. Every input is a real 
 | # | Milestone | Status |
 |---|-----------|--------|
 | 1 | Vim engine wrapper, all 17 units of content, game rules, par solver, tests against real vim | done |
-| 2 | The game: scenes, treks, benches, bosses, map, save, sound, Playwright | in progress |
+| 2 | The game: scenes, treks, benches, bosses, map, save, sound, Playwright | done |
 | 3 | Daily drills, cheat sheet, real-Vim practice pack, VS Code guide, README | todo |
 
 Built directly by Claude (Devin was out of quota).

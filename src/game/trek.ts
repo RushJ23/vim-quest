@@ -10,6 +10,7 @@ export type TrekEvent =
   | { type: 'page'; at: Spot }
   | { type: 'unlit'; key: string }
   | { type: 'locked' }
+  | { type: 'game'; command: string }
   | { type: 'flood'; line: number }
   | { type: 'win' }
   | { type: 'fail'; reason: string };
@@ -26,12 +27,15 @@ export class TrekRun {
   over = false;
   private ink: Set<string>;
   private typed: string[] = [];
+  private command: string | null = null;
 
   constructor(readonly level: Trek, private allowed: Allowed, parent?: HTMLElement) {
     this.pane = new Pane(level.text, level.start, parent);
     this.embers = [...level.map.embers];
     this.pages = [...level.map.pages];
     this.ink = new Set(level.map.ink.map(cell));
+    // Every ":" command in a trek is for the game. :q walks out.
+    this.pane.ex = { owns: () => true, run: (line) => { this.command = line.trim(); } };
   }
 
   get gateOpen(): boolean { return this.embers.length === 0; }
@@ -56,6 +60,15 @@ export class TrekRun {
     const events: TrekEvent[] = [];
     const { pane } = this;
     const from = pane.cursor;
+
+    if ((key === ':' && pane.atCommandStart) || pane.cmdline?.prefix === ':') {
+      pane.press(key); // free of charge, and the ink waits
+      if (this.command === null) return [];
+      const command = /^q/.test(this.command) ? 'map' : this.command;
+      this.command = null;
+      return [{ type: 'game', command }];
+    }
+    if (key === '<Esc>' && !pane.isPending && !pane.cmdline) return [];
 
     if (pane.atCommandStart && key !== '<Esc>') {
       if (!pane.isPending) this.typed = [];

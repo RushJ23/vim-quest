@@ -18,6 +18,9 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@fontsource/alegreya": "^6.0.0",
+    "@fontsource/commit-mono": "^6.0.0",
+    "@fontsource/grenze-gotisch": "^6.0.0",
     "@replit/codemirror-vim": "^6.4.0"
   },
   "devDependencies": {
