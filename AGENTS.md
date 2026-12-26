@@ -6,7 +6,7 @@
 A free, offline browser game that teaches Vim by playing: every input is a real Vim keystroke.
 
 - **Kind:** learn   (resume = polished portfolio piece · learn = teaching project, explain as you go · tool = something Rushabh actually uses · explore = spike / research)
-- **Owner:** Rushabh (CMU). Orchestrated by Claude Code; implemented mostly by Devin.
+- **Owner:** Rushabh (CMU). Built by Claude Code.
 
 ## Ground rules
 - Work on a feature branch and open a PR against `main`. Never push to `main` directly.
@@ -23,7 +23,10 @@ A free, offline browser game that teaches Vim by playing: every input is a real 
 - test:    `npm test`
 - lint:    `npm run lint`
 - run:     `npm run dev`
+- e2e:     `npm run e2e` (serves the build on port 4173; stop any old preview first)
+- after changing a trek: `ONLY=5-4 npm run golf` to refresh its solution
 
 ## Layout
 - `docs/PLAN.md` — milestones and status (orchestrator keeps this current)
-- `docs/briefs/` — the task briefs given to Devin, one per session
+- `src/engine/` — Vim engine wrapper · `src/content/` — units, levels, skills · `src/game/` — rules, save, drills · `src/ui/` — screens
+- `scripts/practice.mjs`, `practice/` — exercises for real vim

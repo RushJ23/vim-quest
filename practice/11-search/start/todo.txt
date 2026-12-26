@@ -1,0 +1,8 @@
+light the hall
+FIXME oil
+read
+wind the clock
+FIXME clock
+sleep
+FIXME sleep
+done

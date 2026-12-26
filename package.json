@@ -10,7 +10,9 @@
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "golf": "vitest run --config scripts/golf.config.ts"
+    "golf": "vitest run --config scripts/golf.config.ts",
+    "practice": "node scripts/practice.mjs practice",
+    "check": "node scripts/practice.mjs check"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

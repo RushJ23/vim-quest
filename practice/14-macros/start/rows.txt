@@ -1,0 +1,6 @@
+lamp 3
+moth 12
+key 7
+owl 1
+page 240
+bell 2

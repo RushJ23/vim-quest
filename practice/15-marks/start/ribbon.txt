@@ -1,0 +1,7 @@
+keep
+cut from here
+rot
+rot
+rot
+to here
+keep too
