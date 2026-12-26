@@ -1,7 +1,7 @@
 /** Small helpers that keep the level files readable. */
 import { parseKeys } from '../engine/keys';
 import type { Spot } from '../engine/pane';
-import solutions from './trek-solutions.json';
+import solutions from './trek-solutions.json' with { type: 'json' };
 import type { Bench, Level, Tide, Trek, Unit } from './types';
 
 /** Tagged template for multi-line text: drops the first newline, the last one, and common indent. */

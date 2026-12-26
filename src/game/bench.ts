@@ -14,6 +14,32 @@ export type BenchEvent =
   | { type: 'win' }
   | { type: 'fail'; reason: string };
 
+/** Pair up lines that differ, so the view can show which part of a line is wrong. */
+export function pairLines(text: string, goal: string): { goalLine: number; line: number | null }[] {
+  const wrongHere = wrongLines(text, goal);
+  const wrongGoal = wrongLines(goal, text);
+  // Match each goal line with the leftover line most like it.
+  const left = new Set(wrongHere);
+  const [a, b] = [text.split('\n'), goal.split('\n')];
+  const alike = (x: string, y: string) => {
+    let head = 0;
+    while (head < Math.min(x.length, y.length) && x[head] === y[head]) head++;
+    let tail = 0;
+    while (tail < Math.min(x.length, y.length) - head && x[x.length - 1 - tail] === y[y.length - 1 - tail]) tail++;
+    return (head + tail) / Math.max(1, x.length, y.length);
+  };
+  return wrongGoal.map((goalLine) => {
+    let best: number | null = null;
+    let score = 0.2;
+    for (const line of left) {
+      const k = alike(a[line], b[goalLine]);
+      if (k > score) { score = k; best = line; }
+    }
+    if (best !== null) left.delete(best);
+    return { goalLine, line: best };
+  });
+}
+
 /** Lines that still differ from the goal. This is a boss's health. */
 export function wrongLines(text: string, goal: string): number[] {
   const a = text.split('\n');
@@ -100,7 +126,8 @@ export class BenchRun {
     this.events = [];
     const { work } = this;
     if (key === ':' && work.pane.mode !== 'insert' && !work.pane.cmdline) this.beforeColon = this.keys.length;
-    this.keys.push(key);
+    // A nervous Esc in Normal mode is a good habit, so it is free.
+    if (key !== '<Esc>' || work.pane.mode !== 'normal' || work.isPending || work.pane.cmdline) this.keys.push(key);
     work.press(key);
 
     if (this.events.some((e) => e.type === 'game')) this.keys.length = this.beforeColon;

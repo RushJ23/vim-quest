@@ -1,0 +1,20 @@
+/** The lost pages: one true thing about Vim per wing. */
+export const PAGES: Record<number, string> = {
+  1: 'Vim descends from vi, which Bill Joy wrote in 1976 as the "visual" mode of a line editor called ex. Modes were there from the start.',
+  2: 'Joy wrote vi on an ADM-3A terminal. Its keyboard had arrows printed on the H, J, K and L keys. That is the whole reason.',
+  3: 'On the ADM-3A, the Escape key sat where Tab is today. Reaching for it was easy. Many people now remap Caps Lock to get that back.',
+  4: 'Bram Moolenaar first released Vim in 1991, for the Amiga. The name meant "Vi IMitation". It became "Vi IMproved" later.',
+  5: 'The f and t searches work after a verb as well. You will want that in the Grammar Forge.',
+  6: 'Vim keeps a tree of your undos, not just a list. Type :help undo-tree one day.',
+  7: 'Vim is charityware. Its licence asks you to consider helping children in Uganda through the ICCF foundation.',
+  8: 'Text objects are not in the original vi. Vim added them, and other editors have copied them ever since.',
+  9: 'There is a sport called VimGolf: turn one text into another in the fewest keystrokes. You have been playing it all along.',
+  10: 'gv selects again whatever you last had selected. Handy after a slip.',
+  11: 'grep is named after an ed command, g/re/p: globally find a regular expression and print. Your slash search is its cousin.',
+  12: 'The s/old/new/ form comes from ed, too. sed took it, then Perl, then half the chat rooms in the world.',
+  13: 'In Insert mode, Ctrl-r and a register name types out what is in that register.',
+  14: 'A macro is only text in a register. You can paste it with "ap, edit it, and yank it back.',
+  15: 'The mark called . is set for you. `. jumps to the last place you changed something.',
+  16: 'In 2017 Stack Overflow reported that its question on how to exit Vim had helped over a million people.',
+  17: 'Lines past the end of a file show as ~ in Vim. Tilde says those are her cousins, keeping the empty places company.',
+};
