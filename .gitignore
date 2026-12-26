@@ -2,3 +2,8 @@ node_modules/
 dist/
 .env
 .DS_Store
+golf-report.txt
+practice/work/
+test-results/
+playwright-report/
+.claude/
