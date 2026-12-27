@@ -167,11 +167,31 @@ export class Pane {
   /** Where the cursor was before each undo step, so u can go back there. */
   private spots: (Spot | null)[] = [];
   private start: Spot | null = null;
-  private noteChanges(key: string, was: number, entered: boolean) {
+  private depth = 0;
+  private noteChanges(key: string, entered: boolean) {
+    const was = this.depth;
     const depth = undoDepth(this.view.state);
+    this.depth = depth;
     // i, a, A and I change nothing yet: undo returns to where the typing began.
     if (entered && depth === was) this.start = this.cursor;
-    if (depth > was && key !== '<C-r>') for (let d = was; d < depth; d++) this.spots[d] = this.cm.changeStart ?? this.start;
+    // The history drops its oldest steps now and then, and our numbers no longer match.
+    if (depth < was && key !== 'u') this.spots = [];
+    if (depth <= was || key === '<C-r>') return;
+    // One key can make several changes (a count, say), and we only know where the last one was.
+    const one = depth === was + 1;
+    for (let d = was; d < depth; d++) this.spots[d] = one ? this.cm.changeStart ?? this.start : null;
+  }
+  /** Each key of a macro counts as a key of its own. */
+  private inMacro(key: string, run: () => unknown) {
+    this.noteChanges('', false); // what the key before it typed
+    if (this.mode === 'normal' && !this.isPending) {
+      this.start = '.@:'.includes(key) ? null : this.cursor;
+      this.cm.changeStart = undefined;
+    }
+    const was = this.vimState.insertMode;
+    const result = run();
+    this.noteChanges(key, !was && this.vimState.insertMode);
+    return result;
   }
 
   /** What R has typed over, so Backspace can give it back. null marks a character added at the end. */
@@ -189,12 +209,13 @@ export class Pane {
       this.cm.changeStart = undefined;
       this.cm.undoSpot = () => this.spots[undoDepth(this.view.state)];
     }
-    const depth = undoDepth(this.view.state);
+    this.depth = undoDepth(this.view.state);
     const { cm } = this;
+    cm.aroundKey = (k: string, run: () => unknown) => this.inMacro(k, run);
     if (input) this.pressInCmdline(input, key);
     else this.pressInBuffer(key);
     if (!this.cm) return; // that key closed this window
-    if (this.cm === cm) this.noteChanges(key, depth, !wasInsert && this.vimState.insertMode);
+    if (this.cm === cm) this.noteChanges(key, !wasInsert && this.vimState.insertMode);
     this.message = this.takeNotification();
     this.follow();
   }

@@ -228,6 +228,7 @@ export function patchEngine() {
     const was = cm.getValue().split('\n');
     undo.call(this, cm, ...rest);
     const now = cm.getValue().split('\n');
+    if (now.length === was.length && now.every((l: string, i: number) => l === was[i])) return; // nothing left to undo
     // Vim remembers where the cursor was before each change.
     const spot = cm.undoSpot?.();
     if (spot && spot.line < now.length) {
@@ -316,6 +317,7 @@ export function patchEngine() {
   const handleKey = (Vim as any).handleKey;
   (Vim as any).handleKey = function (cm: any, key: string, origin: string) {
     if (origin === 'macro' && failed) return true;
+    if (origin === 'macro' && cm.aroundKey) return cm.aroundKey(key, () => handleKey.call(this, cm, key, origin));
     return handleKey.call(this, cm, key, origin);
   };
   // cw leaves the space after the word alone. The engine works that out from the last edit, which
@@ -325,7 +327,7 @@ export function patchEngine() {
     const { vim } = cm.state;
     // cw on an empty line has no word to take, and must not join the next line on.
     const [args, [range]] = rest;
-    if (!vim.visualMode && !args.linewise && lastMotion?.motion === 'moveByWords' && range.head.line === range.anchor.line + 1 && !cm.getLine(range.anchor.line)) {
+    if (!vim.visualMode && !args.linewise && lastMotion?.motion === 'moveByWords' && !lastMotion.motionArgs?.wordEnd && range.head.line === range.anchor.line + 1 && !cm.getLine(range.anchor.line)) {
       range.head = { ...range.anchor };
     }
     const saved = vim.lastEditInputState;
@@ -352,7 +354,9 @@ export function patchEngine() {
       const first = anchor.line < head.line || (anchor.line === head.line && anchor.ch < head.ch) ? anchor : head;
       // dd and >> first go to the start of the line. 2dd does not. That is Vim for you.
       const single = lastMotion?.motion === 'expandToLine' && Math.abs(anchor.line - head.line) <= 1;
-      if (args.linewise && single && !cm.state.vim.visualMode) cm.changeStart = { line: first.line, ch: Math.max(0, cm.getLine(first.line).search(/\S/)) };
+      // dgg went to the top first.
+      const up = lastMotion?.motion === 'moveToLineOrEdgeOfDocument' && first.line < (oldAnchor?.line ?? 0);
+      if (args.linewise && (single || up) && !cm.state.vim.visualMode) cm.changeStart = { line: first.line, ch: Math.max(0, cm.getLine(first.line).search(/\S/)) };
       else cm.changeStart = { line: first.line, ch: args.linewise && !cm.state.vim.visualMode ? oldAnchor?.ch ?? 0 : first.ch };
       return operator.call(this, cm, args, ranges, oldAnchor, ...rest);
     };

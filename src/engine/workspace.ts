@@ -203,7 +203,6 @@ export class Workspace {
     this.updateBars();
   }
 
-  /** Two windows on one buffer show the same text. */
   /** :w! over a file that is already open: every window on it shows the new text. */
   private reload(name: string, text: string) {
     const b = this.buffers.get(name);
@@ -214,6 +213,7 @@ export class Workspace {
     for (const w of this.windows) if (w.buffer === name) w.pane.loadText(text);
   }
 
+  /** Two windows on one buffer show the same text. */
   private syncTwins() {
     const text = this.pane.text;
     for (const w of this.windows) {

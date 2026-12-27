@@ -154,6 +154,9 @@ const CORNERS: [string, number, number, string][] = [
   ['one\ntwo\nthree\nfour\nfive\nsix',0,0,'yy@1'],['a\nx b x\nc x',0,0,':%s/x/y/g<CR>ggu'],['a\nb\nc',0,0,'ddpu'],['a\nb\nc',0,0,'ddpuu'],['  a\nb',0,2,'JGu'],['a\nb',0,0,'yy3pggu'],['a\nb\nc',1,0,'yy2pu'],['a\nb\nc',1,0,'yyPu'],['a\nb\nc',1,0,'ox<Esc>u'],['a\nb\nc',1,0,'yyPGu'],['ab\ncd',1,1,'ox<CR>y<Esc>u'],[PARAS,6,0,'dGu'],['a\nb\nc',1,0,'2ddu'],['a\nb\nc',1,0,'2dduu'],
  ['Cat cat',0,0,':set ic<CR>:s/Cat/x/g<CR>'],['Ink\nx INK\nink',0,0,':set ic<CR>:%s/ink/jam/g<CR>'],['Ink\nx INK\nink\nok',0,0,':set ic<CR>/ink<CR>ddn.'],['a B b',0,0,':set ic<CR>:set noic<CR>/b<CR>x'],
   // Found in review.
+  ['aa bb cc\ndd ee ff\ngg',0,3,'qaxwxq@auux'], ['aa bb\ncc dd\nee',0,3,'qaAz<Esc>jq@aux'], ['aa bb\ncc dd\nee',0,3,'qadwjq@aux'],
+  ['a\nb\nc\nd',0,0,'xuGu'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',1,3,'xuGux'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',0,1,'qaxjxq@au'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',2,3,'dggu'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',2,3,'dGu'],
+  ['ee ff\n\ngg hh',1,0,'ceQ<Esc>'], ['ee ff\n\ngg hh',1,0,'cEQ<Esc>'], ['ee ff\n\ngg hh',1,0,'cWQ<Esc>'],
   ['a\nb\n\nc',0,0,'9}x'], ['a\nb\n\nc',0,0,'d9}'], ['a\nb\n\nc',3,0,'9{x'], ['a\nb\n\nc',0,0,'2}x'], ['a\nb\n\nc',3,0,'2{x'], ['a\nb\n\nc',0,0,'3}x'],
   ['a\nb\nc\nd',2,0,'OQ<Esc>udd'], ['a\nb\nc\nd',2,0,'ddPudd'], ['  aa\n  cc dd',1,3,'oQ<Esc>ux'], ['  aa\n  cc dd\nee',1,4,'dduux'], ['  aa\n  cc dd\nee',1,4,'ddux'],
   ['  aa bb\n  cc dd\nee',0,5,'2ddux'], ['  aa bb\n  cc dd\nee',0,5,'ccx<Esc>ux'], ['aa bb\ncc dd\nee',1,3,'dkux'], ['aa bb\ncc dd\nee',1,3,'dGux'], ['aa bb\ncc dd\nee',0,3,'Jux'], ['aa bb cc',0,4,'dbux'], ['aa bb cc',0,4,'diwux'], ['aa bb cc',0,4,'Ax<Esc>ux'],
@@ -188,6 +191,12 @@ describe('engine matches real vim', () => {
 describe('pane', () => {
   it('parses key notation', () => {
     expect(parseKeys('d<Esc><C-r>a<lt><b')).toEqual(['d', '<Esc>', '<C-r>', 'a', '<', '<', 'b']);
+  });
+  it('undoes to the right line after a long session', () => {
+    const p = new Pane(Array.from({ length: 150 }, () => 'ab').join('\n'));
+    for (let i = 0; i < 135; i++) { p.press('x'); p.press('j'); }
+    for (let i = 0; i < 20; i++) p.press('u');
+    expect(p.cursor.line).toBe(115);
   });
   it('exposes the command line while typing', () => {
     const p = new Pane('hello');
