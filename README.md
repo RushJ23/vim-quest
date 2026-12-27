@@ -17,7 +17,7 @@ Progress is saved in your browser. Five or ten minutes a day is plenty.
 Already know some Vim? Press `U` on the map to open every room.
 
 ## What is in it
-- **99 levels in 17 units**, from `i` and `:wq` to macros, marks and splits. Each new command gets a short card with a live demo, a guided try, then a challenge.
+- **114 levels in 17 units**, from `i` and `:wq` to macros, marks and splits. [What is covered, and what is not](docs/COVERAGE.md). Each new command gets a short card with a live demo, a guided try, then a challenge.
 - **Two kinds of level.** In a *trek* the page is the world: collect embers, avoid ink, reach the lantern. At a *bench* you edit a messy page until it matches the clean one.
 - **Bosses** with a budget of keys, and rising ink.
 - **Par for every level.** Match it for three sparks. Afterwards you see the shortest route we know, and can watch it played.
@@ -27,25 +27,27 @@ Already know some Vim? Press `U` on the map to open every room.
 | | |
 |---|---|
 | ![Trek](docs/img/trek.png) | ![Boss](docs/img/boss.png) |
+| ![A page taller than the window](docs/img/moonbeam.png) | ![Small repairs](docs/img/proofreader.png) |
 | ![Map](docs/img/map.png) | ![New command card](docs/img/card.png) |
 
 During a level, type `:hint`, `:restart`, `:solve`, `:mute` or `:map`.
 
 ## Practise in real Vim
 ```bash
-npm run practice      # list the 17 exercises, one per unit
+npm run practice      # list the 19 exercises
 npm run practice 9    # open number 9 in vim, then check it and count your keys
 npm run check 9       # check your last attempt again
 ```
 For Neovim: `VIM_CMD=nvim npm run practice 9`.
 
-To use Vim keys in VS Code, see [docs/VSCODE.md](docs/VSCODE.md).
+Moving on to the real editor: [docs/REAL-VIM.md](docs/REAL-VIM.md). Vim keys in VS Code: [docs/VSCODE.md](docs/VSCODE.md).
 
 ## How it works
 Every key goes to one Vim engine (CodeMirror 6 with `@replit/codemirror-vim`, plus fixes in `src/engine/patches.ts`). The tests hold it to the real thing:
 - the same keys are replayed in the installed `vim` and the results compared;
+- random keys are thrown at every level, and none may crash it;
 - every level's stored solution is replayed and must win at par;
-- Playwright plays all 99 levels in a browser with real key presses.
+- Playwright plays all 114 levels in a browser with real key presses.
 
 ```bash
 npm test            # unit tests, compared with real vim if it is installed

@@ -234,3 +234,8 @@ body:has(.sheet) .stage.front { z-index: 1; }
   .slot { overflow: auto; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+@media (max-height: 760px) {
+  .overlay { padding: 24px 20px; }
+  .card { padding: 20px 32px; gap: 9px; }
+  .card h2 { font-size: 1.9rem; }
+}
