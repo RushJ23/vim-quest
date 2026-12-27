@@ -16,9 +16,13 @@ const seeded = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 
 
 beforeEach(() => { installClipboard(); resetVim(); });
 
+// Found by a longer run (FUZZ=10). Round 8 on 16-1 is a macro recorded from inside a visual block.
+const EXTRA: Record<string, number[]> = { '16-1': [8] };
+
 describe('random keys never break a level', () => {
   it.each(LEVELS.map((l, i) => [l.id, l, i] as const))('%s', (_id, level, i) => {
-    for (let round = 0; round < Number(process.env.FUZZ ?? 3); round++) {
+    const rounds = Array.from({ length: Number(process.env.FUZZ ?? 3) }, (_, n) => n);
+    for (const round of new Set([...rounds, ...(EXTRA[level.id] ?? [])])) {
       const r = seeded(i * 1000 + round * 77 + 5);
       resetVim();
       const run = level.kind === 'trek' ? new TrekRun(level, allowedMoves(level, LEVELS)) : new BenchRun(level);

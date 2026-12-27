@@ -27,6 +27,12 @@ export function patchEngine() {
     return posFromIndex.call(this, Math.max(0, Math.min(offset, this.cm6.state.doc.length)));
   };
 
+  // A replayed block insert can ask for no selections at all. Then keep the one we have.
+  const setSelections = proto.setSelections;
+  proto.setSelections = function (ranges: any[], ...rest: any[]) {
+    if (ranges.length) setSelections.call(this, ranges, ...rest);
+  };
+
   // Searching: \c anywhere in a pattern ignores case, and "#" on a "-" must not become an invalid \-.
   const getSearchCursor = proto.getSearchCursor;
   proto.getSearchCursor = function (query: RegExp | string, ...rest: any[]) {
