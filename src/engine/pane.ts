@@ -5,7 +5,7 @@
  * solution in a unit test, or the solver. That is what lets the tests promise that each
  * level can be finished with exactly the keys we show the player.
  */
-import { history } from '@codemirror/commands';
+import { history, undoDepth } from '@codemirror/commands';
 import { EditorSelection, EditorState, type Extension, type Text, type TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
@@ -164,6 +164,16 @@ export class Pane {
     else this.top = line < this.top ? line : line - this.rows + 1;
   }
 
+  /** Where the cursor was before each undo step, so u can go back there. */
+  private spots: (Spot | null)[] = [];
+  private start: Spot | null = null;
+  private noteChanges(key: string, was: number, entered: boolean) {
+    const depth = undoDepth(this.view.state);
+    // i, a, A and I change nothing yet: undo returns to where the typing began.
+    if (entered && depth === was) this.start = this.cursor;
+    if (depth > was && key !== '<C-r>') for (let d = was; d < depth; d++) this.spots[d] = this.cm.changeStart ?? this.start;
+  }
+
   /** What R has typed over, so Backspace can give it back. null marks a character added at the end. */
   private over: { was: (string | null)[]; typed: string } | null = null;
 
@@ -172,10 +182,19 @@ export class Pane {
     // Terminals cannot tell Tab from Ctrl-i, so in Vim they are one key.
     if (key === '<Tab>' && this.mode !== 'insert' && this.mode !== 'replace' && !this.cmdline) key = '<C-i>';
     const input = this.input;
-    if (!input && this.mode === 'normal' && !this.isPending) this.before = this.view.state.doc;
+    const wasInsert = this.vimState.insertMode;
+    if (!input && this.mode === 'normal' && !this.isPending) {
+      this.before = this.view.state.doc;
+      this.start = '.@:'.includes(key) ? null : this.cursor;
+      this.cm.changeStart = undefined;
+      this.cm.undoSpot = () => this.spots[undoDepth(this.view.state)];
+    }
+    const depth = undoDepth(this.view.state);
+    const { cm } = this;
     if (input) this.pressInCmdline(input, key);
     else this.pressInBuffer(key);
     if (!this.cm) return; // that key closed this window
+    if (this.cm === cm) this.noteChanges(key, depth, !wasInsert && this.vimState.insertMode);
     this.message = this.takeNotification();
     this.follow();
   }
@@ -306,6 +325,7 @@ export class Pane {
   loadState(state: EditorState) {
     const old = this.vimState;
     this.view.setState(state);
+    this.spots = [];
     this.adoptRepeat(old);
   }
   loadText(text: string) { this.loadState(this.makeState(text)); this.setCursor({ line: 0, ch: 0 }); }

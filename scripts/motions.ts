@@ -45,6 +45,7 @@ export class Motions {
         for (let i = 0; i < n; i++) {
           while (lines[l] === '') l += d;
           while (lines[l]) l += d;
+          if (i < n - 1 && (l < 0 || l >= lines.length)) return null;
           if (l < 0) return [0, 0];
           if (l >= lines.length) return [lines.length - 1, end(lines.length - 1)];
         }

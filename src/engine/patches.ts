@@ -73,6 +73,7 @@ export function patchEngine() {
   // da" also takes the white space after the closing quote (or before, if there is none after).
   const textObject = motions.textObjectManipulation;
   motions.textObjectManipulation = function (cm: any, head: any, args: any, vim: any, input: any) {
+    if (args.textObjectInner && 'wW'.includes(args.selectedCharacter) && !vim.visualMode && !cm.getLine(head.line)) return [head, head];
     const range = textObject.call(this, cm, head, args, vim, input);
     if (!Array.isArray(range) || vim.visualMode) return range;
     const [start, end] = range;
@@ -117,6 +118,8 @@ export function patchEngine() {
     }
     const fromLast = args.linewise && ranges[0].anchor.line === last && last > 0 && !cm.state.vim.visualBlock;
     const result = del.call(this, cm, args, ranges, ...rest);
+    // v$d and viwd must not leave the cursor past the last character.
+    if (result && cm.state.vim.visualMode) result.ch = Math.max(0, Math.min(result.ch, cm.getLine(result.line).length - 1));
     if (fromLast) {
       const regs = (Vim as any).getVimGlobalState_().registerController;
       for (const reg of new Set([regs.unnamedRegister, regs.getRegister(args.registerName || '1')]) as Set<any>) {
@@ -162,6 +165,14 @@ export function patchEngine() {
   // start of one (:help exclusive-linewise). That is what makes d} tidy.
   const byParagraph = motions.moveByParagraph;
   motions.moveByParagraph = function (cm: any, head: any, args: any, vim: any, input: any) {
+    // A count that runs out of paragraphs fails, and nothing moves.
+    const step = args.forward ? 1 : -1;
+    const off = (l: number) => l < 0 || l > cm.lastLine();
+    for (let i = 1, l = head.line; i < (args.repeat || 1); i++) {
+      while (!off(l) && !cm.getLine(l)) l += step;
+      while (!off(l) && cm.getLine(l)) l += step;
+      if (off(l)) return null;
+    }
     const to = byParagraph.call(this, cm, head, args, vim, input);
     const operator = input?.operator && !vim.visualMode;
     const last = cm.lastLine();
@@ -211,6 +222,12 @@ export function patchEngine() {
     const was = cm.getValue().split('\n');
     undo.call(this, cm, ...rest);
     const now = cm.getValue().split('\n');
+    // Vim remembers where the cursor was before each change.
+    const spot = cm.undoSpot?.();
+    if (spot && spot.line < now.length) {
+      cm.setCursor(spot.line, Math.max(0, Math.min(spot.ch, now[spot.line].length - 1)));
+      return;
+    }
     let line = 0;
     while (line < now.length && line < was.length && now[line] === was[line]) line++;
     if (now.length === was.length && line === now.length) return;
@@ -253,7 +270,9 @@ export function patchEngine() {
   // ~ on the last character stays there.
   const changeCase = operators.changeCase;
   operators.changeCase = function (cm: any, args: any, ...rest: any[]) {
+    const { visualLine } = cm.state.vim;
     const to = changeCase.call(this, cm, args, ...rest);
+    if (visualLine && to) return { line: to.line, ch: 0 };
     if (!args.shouldMoveCursor || !to) return to;
     return { line: to.line, ch: Math.max(0, Math.min(to.ch, cm.getLine(to.line).length - 1)) };
   };
@@ -298,11 +317,53 @@ export function patchEngine() {
   const change = operators.change;
   operators.change = function (cm: any, ...rest: any[]) {
     const { vim } = cm.state;
+    // cw on an empty line has no word to take, and must not join the next line on.
+    const [args, [range]] = rest;
+    if (!vim.visualMode && !args.linewise && lastMotion?.motion === 'moveByWords' && range.head.line === range.anchor.line + 1 && !cm.getLine(range.anchor.line)) {
+      range.head = { ...range.anchor };
+    }
     const saved = vim.lastEditInputState;
     if (inMacro) vim.lastEditInputState = lastMotion;
     change.call(this, cm, ...rest);
     vim.lastEditInputState = saved;
   };
+  // > leaves empty lines empty.
+  const indent = operators.indent;
+  operators.indent = function (cm: any, args: any, ranges: any[], ...rest: any[]) {
+    const lines = ranges.flatMap((r) => [r.anchor.line, r.head.line]);
+    const empty: number[] = [];
+    for (let l = Math.min(...lines); l <= Math.min(cm.lastLine(), Math.max(...lines)); l++) if (!cm.getLine(l)) empty.push(l);
+    const to = indent.call(this, cm, args, ranges, ...rest);
+    for (const l of empty) if (cm.getLine(l)) cm.replaceRange('', { line: l, ch: 0 }, { line: l, ch: Infinity });
+    return to;
+  };
+  // Undoing an operator returns to where its range began.
+  for (const name of Object.keys(operators)) {
+    const operator = operators[name];
+    if (typeof operator !== 'function') continue;
+    operators[name] = function (this: any, cm: any, args: any, ranges: any[], oldAnchor: any, ...rest: any[]) {
+      const { anchor, head } = ranges[0];
+      const first = anchor.line < head.line || (anchor.line === head.line && anchor.ch < head.ch) ? anchor : head;
+      // dd and >> first go to the start of the line. 2dd does not. That is Vim for you.
+      const single = lastMotion?.motion === 'expandToLine' && Math.abs(anchor.line - head.line) <= 1;
+      if (args.linewise && single && !cm.state.vim.visualMode) cm.changeStart = { line: first.line, ch: Math.max(0, cm.getLine(first.line).search(/\S/)) };
+      else cm.changeStart = { line: first.line, ch: args.linewise && !cm.state.vim.visualMode ? oldAnchor?.ch ?? 0 : first.ch };
+      return operator.call(this, cm, args, ranges, oldAnchor, ...rest);
+    };
+  }
+
+  // O takes its indent from the line you are on, not the one above.
+  const open = actions.newLineAndEnterInsertMode;
+  actions.newLineAndEnterInsertMode = function (cm: any, args: any, vim: any) {
+    if (args.after) return open.call(this, cm, args, vim);
+    const { line } = cm.getCursor();
+    const lead = /^\s*/.exec(cm.getLine(line))![0];
+    vim.insertMode = true;
+    cm.replaceRange(`${lead}\n`, { line, ch: 0 });
+    cm.setCursor(line, lead.length);
+    this.enterInsertMode(cm, { repeat: args.repeat }, vim);
+  };
+
   const replay = actions.replayMacro;
   actions.replayMacro = function (...args: any[]) {
     const outermost = !macro().isPlaying;

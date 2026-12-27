@@ -50,7 +50,7 @@ export const unit6 = unit(6, {
     bench('Snip', 'x deletes the character you are on. Fix the double letters.', {
       cards: ['x'], guided: true, text: 'the flaame wannders', start: '0:aam', goal: 'the flame wanders', solution: 'xfnx',
     }),
-    bench('One for one', 'r and a letter swaps one character, with no trip to Insert mode. ~ flips a capital.', {
+    bench('One for one', 'r and a letter swaps one character, with no trip to Insert mode. ~ flips the case, small to capital or back.', {
       cards: ['r', '~'], guided: true, text: 'tilde reads the lomp by night', goal: 'Tilde reads the lamp by night', solution: '~fora',
     }),
     bench('Whole branches', 'dd deletes a line. Give it a count to take several.', {

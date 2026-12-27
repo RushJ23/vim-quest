@@ -204,6 +204,16 @@ export class Workspace {
   }
 
   /** Two windows on one buffer show the same text. */
+  /** :w! over a file that is already open: every window on it shows the new text. */
+  private reload(name: string, text: string) {
+    const b = this.buffers.get(name);
+    if (!b) return;
+    b.text = b.saved = text;
+    // Its undo history belongs to the old text.
+    b.state = undefined;
+    for (const w of this.windows) if (w.buffer === name) w.pane.loadText(text);
+  }
+
   private syncTwins() {
     const text = this.pane.text;
     for (const w of this.windows) {
@@ -242,8 +252,11 @@ export class Workspace {
       case 'w': case 'write':
         if (arg && arg !== name) {
           if (this.fileNames.includes(arg) && !bang) { this.message = 'E13: File exists (add ! to override)'; return; }
-          this.disk.set(arg, this.textOf(name));
-          this.message = `"${arg}" [New] written`;
+          const known = this.fileNames.includes(arg);
+          const text = this.textOf(name);
+          this.disk.set(arg, text);
+          this.message = `"${arg}"${known ? '' : ' [New]'} written`;
+          this.reload(arg, text);
           return;
         }
         write(name);

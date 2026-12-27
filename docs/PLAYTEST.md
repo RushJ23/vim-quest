@@ -18,6 +18,8 @@ Played by Claude with a scripted Chromium (Playwright), looking at screenshots. 
 |---|---|
 | Searches, `*` and `:s` ignored capitals | engine |
 | `J`, `R` with Backspace, `5rx`, `~`, `}`, `d}`, `dG`, `dap`, undo cursor differed from Vim | engine |
+| After a review: `9}` past the end, undo column, `O` indent, `cw` on an empty line, `ved` at a line end, `>` on empty lines | engine |
+| `:w! name` did not update a file that was already open | game |
 | `\c` in a pattern threw an error | engine |
 | Crash: going back with `Ctrl-o` after opening another file | fuzz |
 | Crash: `@x` on a register that was yanked, not recorded | fuzz |

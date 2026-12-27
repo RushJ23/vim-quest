@@ -117,6 +117,12 @@ describe('benches', () => {
     go(':w c<CR>'); expect(w.textOf('c')).toBe('one\ntwo');
     go(':w b<CR>'); expect(w.message).toMatch(/^E13/);
     go(':r nope<CR>'); expect(w.message).toMatch(/^E484/);
+    // Overwriting a file that is open, hidden or in a window, changes what you see of it.
+    go(':e c<CR>:sp a<CR>Ax<Esc>:w! c<CR>');
+    expect(w.message).toBe('"c" written');
+    expect([w.textOf('c'), w.isModified('c')]).toEqual(['onex\ntwo', false]);
+    go(':on<CR>:w<CR>Ay<Esc>:w! c<CR>:w<CR>:e c<CR>');
+    expect(w.pane.text).toBe('onexy\ntwo');
   });
   it(':q refuses when there are changes, as Vim does', () => {
     const run = new BenchRun(level('1-7') as Bench);

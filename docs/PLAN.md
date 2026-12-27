@@ -24,5 +24,7 @@ Built directly by Claude (Devin was out of quota).
 ## Known gaps
 - Ctrl-o stays within one file. In Vim it can take you back to another one.
 - Engine: `&` in a `:s` replacement and tag objects (`it`, `at`) differ from Vim. The cursor after `:g` or `:d` can too. None of these are taught in the game.
+- `:set invic`, the `I` flag of `:s` and `\C` in a pattern do nothing. After `:set ic`, search again before `n`.
+- `:saveas` and a line number before `:r` (`:0r`) are not there.
 - After a macro, `.` can repeat an older change.
 - Needs a keyboard and a window at least about 1000 px wide.

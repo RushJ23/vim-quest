@@ -153,6 +153,14 @@ const CORNERS: [string, number, number, string][] = [
   ['one\ntwo\nthree\nfour\nfive\nsix',2,0,'G3Ggg<C-o><C-o><C-i>'],
   ['one\ntwo\nthree\nfour\nfive\nsix',0,0,'yy@1'],['a\nx b x\nc x',0,0,':%s/x/y/g<CR>ggu'],['a\nb\nc',0,0,'ddpu'],['a\nb\nc',0,0,'ddpuu'],['  a\nb',0,2,'JGu'],['a\nb',0,0,'yy3pggu'],['a\nb\nc',1,0,'yy2pu'],['a\nb\nc',1,0,'yyPu'],['a\nb\nc',1,0,'ox<Esc>u'],['a\nb\nc',1,0,'yyPGu'],['ab\ncd',1,1,'ox<CR>y<Esc>u'],[PARAS,6,0,'dGu'],['a\nb\nc',1,0,'2ddu'],['a\nb\nc',1,0,'2dduu'],
  ['Cat cat',0,0,':set ic<CR>:s/Cat/x/g<CR>'],['Ink\nx INK\nink',0,0,':set ic<CR>:%s/ink/jam/g<CR>'],['Ink\nx INK\nink\nok',0,0,':set ic<CR>/ink<CR>ddn.'],['a B b',0,0,':set ic<CR>:set noic<CR>/b<CR>x'],
+  // Found in review.
+  ['a\nb\n\nc',0,0,'9}x'], ['a\nb\n\nc',0,0,'d9}'], ['a\nb\n\nc',3,0,'9{x'], ['a\nb\n\nc',0,0,'2}x'], ['a\nb\n\nc',3,0,'2{x'], ['a\nb\n\nc',0,0,'3}x'],
+  ['a\nb\nc\nd',2,0,'OQ<Esc>udd'], ['a\nb\nc\nd',2,0,'ddPudd'], ['  aa\n  cc dd',1,3,'oQ<Esc>ux'], ['  aa\n  cc dd\nee',1,4,'dduux'], ['  aa\n  cc dd\nee',1,4,'ddux'],
+  ['  aa bb\n  cc dd\nee',0,5,'2ddux'], ['  aa bb\n  cc dd\nee',0,5,'ccx<Esc>ux'], ['aa bb\ncc dd\nee',1,3,'dkux'], ['aa bb\ncc dd\nee',1,3,'dGux'], ['aa bb\ncc dd\nee',0,3,'Jux'], ['aa bb cc',0,4,'dbux'], ['aa bb cc',0,4,'diwux'], ['aa bb cc',0,4,'Ax<Esc>ux'],
+  ['aa bb cc',0,4,'Ix<Esc>ux'], ['aa bb cc',0,4,'ax<Esc>ux'], ['aa bb cc',0,4,'cwx<Esc>ux'], ['aa bb cc',0,4,'xxuux'], ['aa bb cc',0,4,'xx2ux'], ['aa bb cc\ndd',0,4,'yypux'], ['aa bb cc',0,4,'vbdux'],
+  ['aa bb\ncc dd\nee ff',0,3,'Vjdux'], ['  aa bb\ncc dd',0,4,'>>ux'], ['aa bb cc',0,1,'xwxuux'], ['aa bb cc',0,4,'3rxux'], ['aa bb cc',0,4,'~~ux'],
+  ['aa bb',0,3,'vedi!<Esc>'], ['aa bb',0,3,'vedP'], ['aa bb',0,3,'viwdx'], ['a\n\nb c',1,0,'cwx<Esc>'], ['a\n\nb c',1,0,'dw'], ['a\n\nb c',1,0,'diw'], ['a\n\nb c',1,0,'ciwx<Esc>'],
+  ['a\n\nb c',0,0,'>j'], ['a\n\nb',1,0,'>>'], ['ab cd\nef',0,3,'V~x'], ['ab cd\nef',0,3,'Vjdu'],
 ];
 CASES.push(...CORNERS.map(([text, line, ch, keys]): typeof CASES[number] => [`${JSON.stringify(text.slice(0, 12))} ${line}:${ch}`, text, line, ch, keys]));
 
