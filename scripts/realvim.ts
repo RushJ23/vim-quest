@@ -35,7 +35,7 @@ export function runInVim(jobs: Job[]): RealResult[] {
       const file = join(dir, `in${i}`);
       writeFileSync(file, job.text + '\n');
       script.push(`edit! ${file}`);
-      script.push('let @/ = ""');
+      script.push('let @/ = "" | set noignorecase nosmartcase | clearjumps');
       for (const [r, v] of Object.entries(job.registers ?? {})) {
         // The CI box and headless macs have no clipboard, so model "+ with an ordinary register.
         script.push(`call setreg('${r === '+' ? 'z' : r}', ${JSON.stringify(v)})`);

@@ -31,6 +31,12 @@ export function patchEngine() {
     if (!Array.isArray(range) || vim.visualMode) return range;
     const [start, end] = range;
     const inner = args.textObjectInner;
+    // dap on the last paragraph takes the gap before it, there being none after.
+    if (!inner && args.selectedCharacter === 'p' && end.line >= cm.lastLine() && cm.getLine(cm.lastLine()) && cm.getLine(start.line)) {
+      let { line } = start;
+      while (line > 0 && !cm.getLine(line - 1)) line--;
+      return [{ line, ch: 0 }, end];
+    }
     if (inner && '(){}[]bB'.includes(args.selectedCharacter)) {
       const opensLine = cm.getLine(start.line).slice(start.ch) === '';
       const closesLine = /^\s*$/.test(cm.getLine(end.line).slice(0, end.ch));
@@ -53,6 +59,16 @@ export function patchEngine() {
   const del = operators.delete;
   operators.delete = function (cm: any, args: any, ranges: any[], ...rest: any[]) {
     const last = cm.lastLine();
+    takeBlankLine(cm, args, ranges);
+    // dG, and dj near the end, must not leave an empty line behind.
+    const { line: from } = ranges[0].anchor;
+    const toEnd = args.linewise && from > 0 && from < last && ranges[0].head.line > last && !cm.state.vim.visualBlock;
+    if (toEnd) {
+      const text = cm.getRange({ line: from, ch: 0 }, { line: last, ch: Infinity }) + '\n';
+      cm.replaceRange('', { line: from - 1, ch: cm.getLine(from - 1).length }, { line: last, ch: cm.getLine(last).length });
+      (Vim as any).getVimGlobalState_().registerController.pushText(args.registerName, 'delete', text, true, false);
+      return { line: from - 1, ch: Math.max(0, cm.getLine(from - 1).search(/\S/)) };
+    }
     const fromLast = args.linewise && ranges[0].anchor.line === last && last > 0 && !cm.state.vim.visualBlock;
     const result = del.call(this, cm, args, ranges, ...rest);
     if (fromLast) {
@@ -63,6 +79,17 @@ export function patchEngine() {
       }
     }
     return result;
+  };
+
+  // Yanking backwards (yb, y{) leaves the cursor at the start of what was yanked.
+  const yank = operators.yank;
+  operators.yank = function (cm: any, args: any, ranges: any[], oldAnchor: any, ...rest: any[]) {
+    takeBlankLine(cm, args, ranges);
+    const to = yank.call(this, cm, args, ranges, oldAnchor, ...rest);
+    const { anchor, head } = ranges[0];
+    const start = anchor.line < head.line || (anchor.line === head.line && anchor.ch <= head.ch) ? anchor : head;
+    if (cm.state.vim.visualMode || args.linewise ? start.line >= oldAnchor.line : start.line === oldAnchor.line && start.ch >= oldAnchor.ch) return to;
+    return { line: start.line, ch: args.linewise ? Math.min(oldAnchor.ch, Math.max(0, cm.getLine(start.line).length - 1)) : start.ch };
   };
 
   // P leaves the cursor on the last pasted character, not after it.
@@ -82,6 +109,121 @@ export function patchEngine() {
     const target = head.line + (args.forward ? 1 : -1);
     if (target < cm.firstLine() || target > cm.lastLine()) return null;
     return byLines.call(this, cm, head, args, vim, input);
+  };
+
+  // } past the last paragraph goes to the last character of the file. With an operator, a motion
+  // that ends in column 1 stops at the line before, and takes whole lines if it began at the
+  // start of one (:help exclusive-linewise). That is what makes d} tidy.
+  const byParagraph = motions.moveByParagraph;
+  motions.moveByParagraph = function (cm: any, head: any, args: any, vim: any, input: any) {
+    const to = byParagraph.call(this, cm, head, args, vim, input);
+    const operator = input?.operator && !vim.visualMode;
+    const last = cm.lastLine();
+    if (args.forward && to.line > last) {
+      const { length } = cm.getLine(last);
+      if (operator && input.operator === 'delete' && last > head.line && /^\s*$/.test(cm.getLine(head.line).slice(0, head.ch))) {
+        args.linewise = true;
+        input.operatorArgs = { ...input.operatorArgs, linewise: true };
+      }
+      return { line: last, ch: operator ? length : Math.max(0, length - 1) };
+    }
+    if (to.line < 0) return { line: 0, ch: 0 };
+    if (!operator || to.line === head.line) return to;
+    args.toJumplist = false; // the jump list wants a spot, not a range
+    const [start, end] = args.forward ? [head, to] : [to, head];
+    if (end.ch !== 0) return to;
+    if (/^\s*$/.test(cm.getLine(start.line).slice(0, start.ch))) {
+      args.linewise = true;
+      input.operatorArgs = { ...input.operatorArgs, linewise: true };
+      if (args.forward) return { line: end.line - 1, ch: 0 };
+      return [{ line: start.line, ch: 0 }, { line: end.line - 1, ch: 0 }];
+    }
+    return args.forward ? { line: end.line - 1, ch: cm.getLine(end.line - 1).length } : to;
+  };
+
+  // Ctrl-d and Ctrl-u move by half the window. The stock version measures pixels. We know how
+  // many lines a window shows, so count them. The cursor goes to the first character, as in Vim.
+  motions.moveByScroll = function (cm: any, head: any, args: any) {
+    const rows = cm.rows || cm.lineCount();
+    if (args.repeat) cm.scrollBy = args.repeat;
+    const n = cm.scrollBy || Math.max(1, Math.floor(rows / 2));
+    const last = cm.lastLine();
+    const line = Math.max(0, Math.min(last, head.line + (args.forward ? n : -n)));
+    if (line === head.line) return null;
+    cm.onScroll?.(args.forward ? n : -n);
+    return { line, ch: Math.max(0, cm.getLine(line).search(/\S/)) };
+  };
+  const scrollToCursor = actions.scrollToCursor;
+  actions.scrollToCursor = function (cm: any, args: any, vim: any) {
+    if (cm.onScroll) cm.onScroll(args.position);
+    else scrollToCursor.call(this, cm, args, vim);
+  };
+
+  // Undo goes to the first line it changed.
+  const undo = actions.undo;
+  actions.undo = function (cm: any, ...rest: any[]) {
+    const was = cm.getValue().split('\n');
+    undo.call(this, cm, ...rest);
+    const now = cm.getValue().split('\n');
+    let line = 0;
+    while (line < now.length && line < was.length && now[line] === was[line]) line++;
+    if (now.length === was.length && line === now.length) return;
+    // Taking back added lines leaves you on the line above them.
+    if (now.length < was.length && now.slice(line).join('\n') === was.slice(line + was.length - now.length).join('\n')) line--;
+    line = Math.max(0, Math.min(line, now.length - 1));
+    if (cm.getCursor().line !== line) cm.setCursor(line, Math.max(0, now[line].search(/\S/)));
+  };
+
+  // J puts no space after a line that already ends in one, nor before a closing bracket.
+  actions.joinLines = function (this: any, cm: any, args: any, vim: any) {
+    let first = cm.getCursor().line;
+    let count = Math.max(args.repeat || 0, 2);
+    if (vim.visualMode) {
+      const [a, b] = [vim.sel.anchor.line, vim.sel.head.line];
+      first = Math.min(a, b);
+      count = Math.max(2, Math.abs(a - b) + 1);
+    }
+    let ch = cm.getCursor().ch;
+    for (let i = 1; i < count && first < cm.lastLine(); i++) {
+      const line = cm.getLine(first);
+      const next = cm.getLine(first + 1);
+      const skip = args.keepSpaces ? 0 : /^\s*/.exec(next)![0].length;
+      const gap = !args.keepSpaces && line && !/\s$/.test(line) && next.slice(skip) && next[skip] !== ')' ? ' ' : '';
+      ch = line.length;
+      cm.replaceRange(gap, { line: first, ch }, { line: first + 1, ch: skip });
+    }
+    if (vim.visualMode) (Vim as any).exitVisualMode(cm, false);
+    cm.setCursor(first, Math.min(ch, Math.max(0, cm.getLine(first).length - 1)));
+  };
+
+  // 5rx does nothing when there are not five characters left.
+  const replace = actions.replace;
+  actions.replace = function (cm: any, args: any, vim: any) {
+    const { line, ch } = cm.getCursor();
+    if (!vim.visualMode && ch + args.repeat > cm.getLine(line).length) return;
+    replace.call(this, cm, args, vim);
+  };
+
+  // ~ on the last character stays there.
+  const changeCase = operators.changeCase;
+  operators.changeCase = function (cm: any, args: any, ...rest: any[]) {
+    const to = changeCase.call(this, cm, args, ...rest);
+    if (!args.shouldMoveCursor || !to) return to;
+    return { line: to.line, ch: Math.max(0, Math.min(to.ch, cm.getLine(to.line).length - 1)) };
+  };
+
+  // Vim minds capitals unless you say :set ignorecase. The stock engine guesses from the pattern.
+  const V = Vim as any;
+  V.defineOption('ignorecase', false, 'boolean', ['ic']);
+  V.defineOption('smartcase', false, 'boolean', ['scs']);
+  // Accepted so that trying them is not an error. The game always shows both.
+  V.defineOption('number', true, 'boolean', ['nu']);
+  V.defineOption('hlsearch', true, 'boolean', ['hls']);
+  V.defineOption('incsearch', true, 'boolean', ['is']);
+  const addOverlay = proto.addOverlay;
+  proto.addOverlay = function (overlay: any, ...rest: any[]) {
+    if (overlay?.query instanceof RegExp) overlay.query = withCase(overlay.query);
+    return addOverlay.call(this, overlay, ...rest);
   };
 
   // A macro stops at its first failed motion. That is why 100@q is safe to type in Vim.
@@ -123,6 +265,37 @@ export function patchEngine() {
     replay.apply(this, args);
     if (outermost) { failed = false; inMacro = false; }
   };
+}
+
+/** In Visual mode an empty line still holds its line break, so v}d takes it. */
+function takeBlankLine(cm: any, args: any, ranges: any[]) {
+  const { vim } = cm.state;
+  if (!vim.visualMode || vim.visualLine || vim.visualBlock || args.linewise || ranges.length > 1) return;
+  const r = ranges[0];
+  const end = r.head.line > r.anchor.line ? r.head : r.anchor;
+  if (r.head.line === r.anchor.line || end.line >= cm.lastLine() || cm.getLine(end.line) !== '') return;
+  const to = { line: end.line + 1, ch: 0 };
+  if (end === r.head) r.head = to; else r.anchor = to;
+  cm.setSelection(r.anchor, r.head);
+}
+
+/** Give a search the capitals rule Vim would use. */
+function withCase(query: RegExp): RegExp {
+  const V = Vim as any;
+  const typed: string = V.getVimGlobalState_().registerController.getRegister('/').toString();
+  const forced = /(^|[^\\])\/[a-z]*i[a-z]*$/.test(typed); // :s/a/b/i arrives as "a/i"
+  const ignore = forced || (V.getOption('ignorecase') && !(V.getOption('smartcase') && /[A-Z]/.test(typed)));
+  return new RegExp(query.source, query.flags.replace('i', '') + (ignore ? 'i' : ''));
+}
+
+/** Call after every reset of the engine's global state, which holds the current search. */
+export function patchGlobals() {
+  const state = (Vim as any).getVimGlobalState_();
+  let query: RegExp | undefined = state.query;
+  Object.defineProperty(state, 'query', {
+    configurable: true, enumerable: true, get: () => query, set: (q) => { query = q && withCase(q); },
+  });
+  for (const name of ['ignorecase', 'smartcase']) (Vim as any).setOption(name, false);
 }
 
 /**

@@ -9,7 +9,7 @@ import { history } from '@codemirror/commands';
 import { EditorSelection, EditorState, type Extension, type Text, type TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { Vim, getCM, vim } from '@replit/codemirror-vim';
-import { patchEngine } from './patches';
+import { patchEngine, patchGlobals } from './patches';
 
 export interface Spot { line: number; ch: number }
 export type Mode = 'normal' | 'insert' | 'replace' | 'visual' | 'visual line' | 'visual block';
@@ -32,6 +32,7 @@ export function installClipboard() {
 /** Registers, macros and searches are global in Vim. Wipe them so levels start clean. */
 export function resetVim() {
   (Vim as any).resetVimGlobalState_();
+  patchGlobals();
   Vim.setOption('pcre', false); // use Vim's own regex flavour, not JavaScript's
   clipboard.text = '';
 }
@@ -50,6 +51,7 @@ export function setRegister(name: string, text: string) {
 }
 
 patchEngine();
+patchGlobals();
 
 export class Pane {
   readonly view: EditorView;
@@ -132,17 +134,53 @@ export class Pane {
   /** Where a visual-block I or A began. Vim returns there on Esc. */
   private blockHome: Spot | null = null;
 
+  /** Lines the window shows, for levels taller than the screen. 0 means everything fits. */
+  rows = 0;
+  /** First line on screen. */
+  top = 0;
+  showOnly(rows: number) {
+    this.rows = rows;
+    this.cm.rows = rows;
+    this.cm.onScroll = (how: number | string) => this.scroll(how);
+    this.follow();
+  }
+  /** The line in the middle of the window, where zz puts you. */
+  get middle(): number { return this.top + Math.floor(this.rows / 2); }
+  private scroll(how: number | string) {
+    const { line } = this.cursor;
+    const lowest = Math.max(0, this.lines.length - this.rows);
+    if (typeof how === 'number') this.top = Math.max(0, how > 0 ? Math.max(this.top, Math.min(lowest, this.top + how)) : this.top + how);
+    else this.top = Math.max(0, line - { top: 0, center: Math.floor(this.rows / 2), bottom: this.rows - 1 }[how]!);
+  }
+  /** Keep the cursor on screen. Like Vim, a short step scrolls a little and a long jump centres. */
+  private follow() {
+    if (!this.rows) return;
+    const { line } = this.cursor;
+    const off = line < this.top ? this.top - line : line - (this.top + this.rows - 1);
+    if (off <= 0) return;
+    if (off >= Math.floor(this.rows / 2)) this.top = Math.max(0, Math.min(line - Math.floor(this.rows / 2), Math.max(0, this.lines.length - this.rows)));
+    else this.top = line < this.top ? line : line - this.rows + 1;
+  }
+
+  /** What R has typed over, so Backspace can give it back. null marks a character added at the end. */
+  private over: { was: (string | null)[]; typed: string } | null = null;
+
   press(key: string) {
     this.message = '';
+    // Terminals cannot tell Tab from Ctrl-i, so in Vim they are one key.
+    if (key === '<Tab>' && this.mode !== 'insert' && this.mode !== 'replace' && !this.cmdline) key = '<C-i>';
     const input = this.input;
     if (!input && this.mode === 'normal' && !this.isPending) this.before = this.view.state.doc;
     if (input) this.pressInCmdline(input, key);
     else this.pressInBuffer(key);
-    if (this.cm) this.message = this.takeNotification(); // no cm: that key closed this window
+    if (!this.cm) return; // that key closed this window
+    this.message = this.takeNotification();
+    this.follow();
   }
 
   private pressInBuffer(key: string) {
     const inserting = this.vimState.insertMode;
+    if (inserting && this.cm.state.overwrite) { this.pressInReplace(key); return; }
     if (inserting && (key === '<BS>' || key === '<Del>')) {
       // The engine records deletions for "." by listening to real keydown events.
       const name = key === '<BS>' ? 'Backspace' : 'Delete';
@@ -162,9 +200,32 @@ export class Pane {
     if (handled || !inserting) return;
     if (key === '<CR>') this.edit('\n' + /^\s*/.exec(this.lines[this.cursor.line])![0]);
     else if (key === '<Tab>') this.edit('  ');
-    else if (key.length === 1) {
-      if (this.cm.state.overwrite) this.cm.overWriteSelection(key);
-      else this.edit(key);
+    else if (key.length === 1) this.edit(key);
+  }
+
+  private pressInReplace(key: string) {
+    this.over ??= { was: [], typed: '' };
+    const { over } = this;
+    const { line, ch } = this.cursor;
+    const at = this.view.state.selection.main.head;
+    const swap = (from: number, to: number, insert: string, head: number) =>
+      this.dispatchEdit({ changes: { from, to, insert }, selection: EditorSelection.cursor(head) });
+    if (key === '<BS>') {
+      if (!over.was.length) { if (ch) this.setCursor({ line, ch: ch - 1 }); return; }
+      swap(at - 1, at, over.was.pop() ?? '', at - 1);
+      over.typed = over.typed.slice(0, -1);
+    } else if (key.length === 1) {
+      const was = this.lines[line][ch] ?? null;
+      swap(at, was === null ? at : at + 1, key, at + 1);
+      over.was.push(was);
+      over.typed += key;
+    } else {
+      const { typed } = over;
+      this.over = null;
+      // The dot replays what R typed as one overwrite.
+      if (key === '<Esc>') vimGlobal().macroModeState.lastInsertModeChanges.changes = typed ? [[typed]] : [];
+      Vim.multiSelectHandleKey(this.cm, key, 'user');
+      if (key === '<CR>') this.edit('\n');
     }
   }
 
@@ -203,6 +264,13 @@ export class Pane {
       // Close the prompt first: the command may swap this pane's buffer.
       this.pressInCmdline(input, '<Esc>');
       this.ex.run(command.text);
+      return;
+    }
+    // The engine takes one option per :set. Vim takes a list.
+    const list = key === '<CR>' && command.prefix === ':' ? /^\s*set?\s+(\S+(?:\s+\S+)+)\s*$/.exec(command.text) : null;
+    if (list) {
+      this.pressInCmdline(input, '<Esc>');
+      for (const option of list[1].split(/\s+/)) (Vim as any).handleEx(this.cm, `set ${option}`);
       return;
     }
     const proceed = input.dispatchEvent(event('keydown'));
