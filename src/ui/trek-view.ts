@@ -11,6 +11,8 @@ const mix = (a: string, b: string, k: number) => {
   return `#${c.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 };
 
+const MOON = '#bfd8ff';
+
 export class TrekView {
   private lines: string[];
   private cw = 20;
@@ -26,6 +28,8 @@ export class TrekView {
   private gateGlow = 0;
   private floodAt = new Map<number, number>();
   private time = 0;
+  /** First line on screen, easing towards where the pane says it is. */
+  private top = 0;
   /** Set while a "/" search is being typed, to light up the matches. */
   query = '';
 
@@ -36,23 +40,28 @@ export class TrekView {
     this.lines = level.text.split('\n');
     this.lit = this.lines.map((l) => new Float32Array(Math.max(1, l.length)));
     this.from = run.pane.cursor;
+    this.top = run.pane.top;
     this.layout();
     const at = this.xy(this.from);
     this.moth = { x: at.x + 40, y: at.y - 60 };
     this.light(this.from);
   }
 
+  private get rows() { return this.level.view ?? this.lines.length; }
+  private shown(line: number) { return line >= this.top - 0.5 && line <= this.top + this.rows - 0.5; }
+
   private layout() {
     const { w, h } = this.stage;
+    const n = this.rows;
     const cols = Math.max(...this.lines.map((l) => l.length));
     const room = { w: w - 170, h: h - 330 };
-    this.cw = Math.max(9, Math.min(34, room.w / cols, (room.h / this.lines.length) / 1.5));
-    this.lh = Math.min(this.cw * 2.2, Math.max(this.cw * 1.45, room.h / this.lines.length));
+    this.cw = Math.max(9, Math.min(34, room.w / cols, (room.h / n) / 1.5));
+    this.lh = Math.min(this.cw * 2.2, Math.max(this.cw * 1.45, room.h / n));
     this.ox = (w - cols * this.cw) / 2 + 14;
-    this.oy = 110 + Math.max(0, (room.h - this.lines.length * this.lh) / 2) + this.lh * 0.5;
+    this.oy = 110 + Math.max(0, (room.h - n * this.lh) / 2) + this.lh * 0.5;
   }
   /** Centre of a cell. */
-  private xy(s: Spot) { return { x: this.ox + (s.ch + 0.5) * this.cw, y: this.oy + s.line * this.lh }; }
+  private xy(s: Spot) { return { x: this.ox + (s.ch + 0.5) * this.cw, y: this.oy + (s.line - this.top) * this.lh }; }
 
   private light(at: Spot) { this.lit[at.line][at.ch] = 1; }
 
@@ -88,7 +97,8 @@ export class TrekView {
         this.stage.burst(p.x, p.y, '#fff3d6', 26, 220);
         this.stage.float(p.x, p.y - 20, 'A lost page!', '#fff3d6', 22);
         sfx.page();
-      } else if (e.type === 'unlit' || e.type === 'locked') sfx.no();
+      } else if (e.type === 'unlit' || e.type === 'locked' || e.type === 'cold') sfx.no();
+      else if (e.type === 'scroll') sfx.leap(8);
       else if (e.type === 'flood') { this.floodAt.set(e.line, 0); sfx.flood(); this.stage.shake(0.12); }
       else if (e.type === 'win') {
         const p = this.xy(this.level.map.gate);
@@ -104,6 +114,8 @@ export class TrekView {
     this.time = t;
     this.layout();
     const { run, level, stage } = this;
+    const gap = run.pane.top - this.top;
+    this.top = calm() || Math.abs(gap) < 0.02 ? run.pane.top : this.top + gap * Math.min(1, dt * 14);
     const { palette } = stage;
     const cur = run.pane.cursor;
     this.hop = Math.min(1, this.hop + dt / (calm() ? 0.001 : 0.13));
@@ -121,6 +133,7 @@ export class TrekView {
     g.fillStyle = pool;
     g.fillRect(0, 0, stage.w, stage.h);
 
+    if (level.view) this.paintWindow(g, t);
     this.paintText(g, wick);
     this.paintInk(g, t);
     this.paintGate(g, t, dt);
@@ -156,7 +169,8 @@ export class TrekView {
     const hits = this.matches();
     const shades = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => mix(mix(palette.deep, '#a99fc6', 0.66), '#fff1d2', i / 8));
     this.lines.forEach((row, line) => {
-      const y = this.oy + line * this.lh;
+      if (!this.shown(line)) return;
+      const { y } = this.xy({ line, ch: 0 });
       // A shelf edge under each line.
       g.fillStyle = palette.deep;
       g.globalAlpha = 0.9;
@@ -183,12 +197,51 @@ export class TrekView {
     });
   }
 
+  /** For pages taller than the window: its edges, what lies beyond them, and the moonbeam. */
+  private paintWindow(g: CanvasRenderingContext2D, t: number) {
+    const { glow } = this.stage.palette;
+    const { level, run } = this;
+    const cols = Math.max(...this.lines.map((l) => l.length));
+    const left = this.ox - 64;
+    const width = cols * this.cw + 100;
+    const top = this.oy - this.lh * 0.5;
+    const height = this.rows * this.lh;
+    if (level.map.moons.length) {
+      const y = top + Math.floor(this.rows / 2) * this.lh;
+      const beam = g.createLinearGradient(left, 0, left + width, 0);
+      const k = Math.round(46 + Math.sin(t * 1.4) * 10).toString(16).padStart(2, '0');
+      beam.addColorStop(0, MOON + '10');
+      beam.addColorStop(0.5, MOON + k);
+      beam.addColorStop(1, MOON + '10');
+      g.fillStyle = beam;
+      g.fillRect(left, y, width, this.lh);
+    }
+    g.strokeStyle = glow + '55';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.roundRect(left, top - 6, width, height + 12, 10);
+    g.stroke();
+    const { pane } = run;
+    const things = [...run.embers, ...(run.gateOpen ? [level.map.gate] : [])];
+    const say = (n: number, lines: number, arrow: string, y: number) => {
+      if (lines <= 0) return;
+      const what = run.gateOpen ? 'the lantern' : n === 1 ? 'an ember' : `${n} embers`;
+      g.font = '600 16px Alegreya, serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = n ? glow : '#b9b0d0';
+      g.fillText(`${arrow} ${lines} more ${lines === 1 ? 'line' : 'lines'}${n ? `, and ${what}` : ''}`, left + width / 2, y);
+    };
+    say(things.filter((e) => e.line < pane.top).length, pane.top, '▲', top - 20);
+    say(things.filter((e) => e.line >= pane.top + this.rows).length, this.lines.length - pane.top - this.rows, '▼', top + height + 22);
+  }
+
   private matches(): Set<string> {
     const out = new Set<string>();
     if (this.query.length < 1) return out;
-    const q = this.query.toLowerCase();
+    const q = this.query;
     this.lines.forEach((row, line) => {
-      for (let i = row.toLowerCase().indexOf(q); i >= 0; i = row.toLowerCase().indexOf(q, i + 1)) {
+      for (let i = row.indexOf(q); i >= 0; i = row.indexOf(q, i + 1)) {
         for (let c = 0; c < q.length; c++) out.add(`${line}:${i + c}`);
       }
     });
@@ -226,24 +279,28 @@ export class TrekView {
   private paintItems(g: CanvasRenderingContext2D, t: number) {
     const { glow } = this.stage.palette;
     this.run.embers.forEach((e, i) => {
+      if (!this.shown(e.line)) return;
       const { x, y } = this.xy(e);
+      const moon = this.level.map.moons.some((m) => m.line === e.line && m.ch === e.ch);
+      const tint = moon ? MOON : glow;
       const s = Math.min(15, this.cw * 0.72) * (1 + Math.sin(t * 4 + i) * 0.12);
       const halo = g.createRadialGradient(x, y, 0, x, y, s * 3);
-      halo.addColorStop(0, glow + '99');
-      halo.addColorStop(1, glow + '00');
+      halo.addColorStop(0, tint + '99');
+      halo.addColorStop(1, tint + '00');
       g.fillStyle = halo;
       g.fillRect(x - s * 3, y - s * 3, s * 6, s * 6);
       // A ring round the letter, so you can still read which one it is.
-      g.strokeStyle = glow;
+      g.strokeStyle = tint;
       g.lineWidth = 2.4;
       g.beginPath();
-      g.moveTo(x, y - s * 1.35); g.lineTo(x + s, y); g.lineTo(x, y + s * 1.35); g.lineTo(x - s, y);
+      if (moon) g.arc(x, y, s * 1.2, 0, 7);
+      else { g.moveTo(x, y - s * 1.35); g.lineTo(x + s, y); g.lineTo(x, y + s * 1.35); g.lineTo(x - s, y); }
       g.closePath();
       g.stroke();
       this.letterOn(g, e, '#fff');
       this.distanceTag(g, e, y - s * 1.35 - 9);
     });
-    for (const p of this.run.pages) {
+    for (const p of this.run.pages.filter((q) => this.shown(q.line))) {
       const { x, y } = this.xy(p);
       g.save();
       g.translate(x, y + Math.sin(t * 2) * 3);
@@ -281,6 +338,7 @@ export class TrekView {
   private paintGate(g: CanvasRenderingContext2D, t: number, dt: number) {
     const open = this.run.gateOpen;
     this.gateGlow += ((open ? 1 : 0) - this.gateGlow) * Math.min(1, dt * 4);
+    if (!this.shown(this.level.map.gate.line)) return;
     const { x, y } = this.xy(this.level.map.gate);
     const { glow } = this.stage.palette;
     const w = Math.max(24, this.cw * 1.5);
@@ -308,7 +366,15 @@ export class TrekView {
       g.fillStyle = '#b9b0d0';
       g.font = '600 14px Alegreya, serif';
       g.textAlign = 'center';
-      g.fillText(`${this.run.embers.length} left`, x, y + hh / 2 + 11);
+      const label = `${this.run.embers.length} left`;
+      const width = g.measureText(label).width + 12;
+      const at = y + hh / 2 + 11;
+      g.fillStyle = 'rgba(7,4,13,.85)';
+      g.beginPath();
+      g.roundRect(x - width / 2, at - 9, width, 18, 9);
+      g.fill();
+      g.fillStyle = '#d6cfe8';
+      g.fillText(label, x, at);
     }
   }
 

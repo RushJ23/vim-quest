@@ -4,7 +4,7 @@ import { LEVELS } from '../src/content';
 import { SKILLS } from '../src/content/skills';
 import type { Bench, Trek } from '../src/content/types';
 import { parseKeys } from '../src/engine/keys';
-import { installClipboard, resetVim } from '../src/engine/pane';
+import { Pane, installClipboard, resetVim } from '../src/engine/pane';
 import { Workspace } from '../src/engine/workspace';
 import { BenchRun, distance, pairLines, wrongLines } from '../src/game/bench';
 import { GENERATORS, allowedFor, makeDrill } from '../src/game/drills';
@@ -46,7 +46,7 @@ describe('treks', () => {
     expect(type(run, 'hhhh').at(-1).type).toBe('locked');
   });
   it('drowns you if you dawdle', () => {
-    const run = start('4-6');
+    const run = start('4-10');
     const events = type(run, 'l'.repeat(40));
     expect(events.at(-1).type).toBe('fail');
     expect(run.press('l')).toEqual([]);
@@ -72,7 +72,58 @@ describe('treks', () => {
   });
 });
 
+describe('a window shorter than the page', () => {
+  // [keys, line, first line shown] measured in Vim 9.1 with 11 rows and 31 lines.
+  const REAL: [string, number, number][][] = [
+    [['<C-d>', 6, 6], ['<C-d>', 11, 11], ['<C-d>', 16, 16], ['<C-d>', 21, 21], ['<C-u>', 16, 16]],
+    [['15G', 15, 5], ['zz', 15, 10], ['9G', 9, 9], ['zz', 9, 4], ['$', 9, 4]],
+    [['12G', 12, 2], ['22G', 22, 17], ['1G', 1, 1], ['17G', 17, 7]],
+    [['G', 31, 21], ['gg', 1, 1], ['6G', 6, 1], ['16G', 16, 6]],
+    [['18G', 18, 13]], [['31G', 31, 21], ['18G', 18, 18]], [['31G', 31, 21], ['17G', 17, 12]], [['31G', 31, 21], ['9G', 9, 4]],
+  ];
+  it.each(REAL.map((r) => [r.map(([k]) => k).join(' '), r] as const))('scrolls as Vim does: %s', (_name, steps) => {
+    const p = new Pane(Array.from({ length: 31 }, (_, i) => `line ${i}`).join('\n'));
+    p.showOnly(11);
+    for (const [keys, line, top] of steps) {
+      parseKeys(keys).forEach((k) => p.press(k));
+      expect([p.cursor.line + 1, p.top + 1], keys).toEqual([line, top]);
+    }
+  });
+  it('gives up a moon ember only in the moonbeam', () => {
+    const run = new TrekRun(level('4-7') as Trek, allowedMoves(level('4-7'), LEVELS));
+    expect(type(run, '15G').at(-1).type).toBe('cold');
+    expect(type(run, 'zz').map((e) => e.type)).toEqual(['scroll', 'ember']);
+  });
+});
+
+describe('what Vim says back', () => {
+  const said = (events: any[]) => events.find((e) => e.type === 'message')?.text;
+  it('answers a command it does not have, and a pattern that is not there', () => {
+    const bench = new BenchRun(level('12-1') as Bench);
+    expect(said(type(bench, ':foo<CR>'))).toBe('E492: Not an editor command: foo');
+    expect(said(type(bench, '/zebra<CR>'))).toBe('E486: Pattern not found: zebra');
+    expect(said(type(bench, ':s/zebra/x/g<CR>'))).toBe('E486: Pattern not found: zebra');
+  });
+});
+
 describe('benches', () => {
+  it('reads files in, saves copies, and will not overwrite one by accident', () => {
+    const w = new Workspace({ file: 'a', text: 'one\ntwo', files: { b: '  bee\nbop' } });
+    const go = (keys: string) => parseKeys(keys).forEach((k) => w.press(k));
+    go(':r b<CR>');
+    expect(w.pane.text).toBe('one\n  bee\nbop\ntwo');
+    expect(w.pane.cursor).toEqual({ line: 1, ch: 2 });
+    go('u'); expect(w.pane.text).toBe('one\ntwo');
+    go(':w c<CR>'); expect(w.textOf('c')).toBe('one\ntwo');
+    go(':w b<CR>'); expect(w.message).toMatch(/^E13/);
+    go(':r nope<CR>'); expect(w.message).toMatch(/^E484/);
+    // Overwriting a file that is open, hidden or in a window, changes what you see of it.
+    go(':e c<CR>:sp a<CR>Ax<Esc>:w! c<CR>');
+    expect(w.message).toBe('"c" written');
+    expect([w.textOf('c'), w.isModified('c')]).toEqual(['onex\ntwo', false]);
+    go(':on<CR>:w<CR>Ay<Esc>:w! c<CR>:w<CR>:e c<CR>');
+    expect(w.pane.text).toBe('onexy\ntwo');
+  });
   it(':q refuses when there are changes, as Vim does', () => {
     const run = new BenchRun(level('1-7') as Bench);
     const events = type(run, ':q<CR>');
@@ -187,6 +238,19 @@ describe('progress', () => {
     finishLevel(save, LEVELS[0], 30, 3, 0, now);
     expect(save.levels['1-1']).toEqual({ sparks: 3, best: 3, plays: 2 });
     expect(save.heat).toBe(0);
+  });
+  it('moves progress from the first version to the new level numbers', () => {
+    const done = { sparks: 3, best: 4, plays: 1 };
+    const old = { v: 1, levels: { '4-4': done, '4-5': { ...done, best: 11 }, '4-6': done, '6-5': done, '15-4': done, '16-5': done, '12-6': done }, skills: { i: newCard(now) }, pages: [1, 4], heat: 3, mute: true };
+    localStorage.setItem('vim-quest', JSON.stringify(old));
+    const save = load();
+    expect(Object.keys(save.levels).sort()).toEqual(['12-8', '15-6', '16-8', '4-10', '4-4', '4-9', '6-9']);
+    expect(save.levels['4-9'].best).toBe(11);
+    expect([save.pages, save.heat, save.mute, Object.keys(save.skills)]).toEqual([[1, 4], 3, true, ['i']]);
+    store(save);
+    expect(load()).toEqual(save); // and only once
+    // Everything finished before is still open.
+    for (const l of LEVELS) if (save.levels[l.id]) expect(isOpen(save, l)).toBe(true);
   });
   it('starts again on a corrupt save', () => {
     localStorage.setItem('vim-quest', '{nope');

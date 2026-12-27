@@ -10,6 +10,10 @@ export type TrekEvent =
   | { type: 'page'; at: Spot }
   | { type: 'unlit'; key: string }
   | { type: 'locked' }
+  /** Standing on a moon ember outside the moonlight. */
+  | { type: 'cold' }
+  | { type: 'scroll' }
+  | { type: 'message'; text: string }
   | { type: 'game'; command: string }
   | { type: 'flood'; line: number }
   | { type: 'win' }
@@ -31,6 +35,7 @@ export class TrekRun {
 
   constructor(readonly level: Trek, private allowed: Allowed, parent?: HTMLElement) {
     this.pane = new Pane(level.text, level.start, parent);
+    if (level.view) this.pane.showOnly(level.view);
     this.embers = [...level.map.embers];
     this.pages = [...level.map.pages];
     this.ink = new Set(level.map.ink.map(cell));
@@ -60,6 +65,7 @@ export class TrekRun {
     const events: TrekEvent[] = [];
     const { pane } = this;
     const from = pane.cursor;
+    const { top } = pane;
 
     if ((key === ':' && pane.atCommandStart) || pane.cmdline?.prefix === ':') {
       pane.press(key); // free of charge, and the ink waits
@@ -92,19 +98,26 @@ export class TrekRun {
     if (!pane.cmdline && !same(from, to)) {
       if (this.isInk(to)) {
         pane.setCursor(from);
+        pane.top = top;
         events.push({ type: 'bump', from, to });
       } else {
         events.push({ type: 'move', from, to });
         this.land(to, events);
       }
+    } else if (pane.top !== top) {
+      events.push({ type: 'scroll' });
+      this.land(to, events);
     }
+    if (pane.message) events.push({ type: 'message', text: pane.message });
     if (!this.over) this.rise(events);
     return events;
   }
 
   private land(at: Spot, events: TrekEvent[]) {
     const ember = this.embers.findIndex((e) => same(e, at));
-    if (ember >= 0) {
+    const cold = this.level.map.moons.some((m) => same(m, at)) && this.pane.middle !== at.line;
+    if (ember >= 0 && cold) events.push({ type: 'cold' });
+    else if (ember >= 0) {
       this.embers.splice(ember, 1);
       events.push({ type: 'ember', at, left: this.embers.length });
     }

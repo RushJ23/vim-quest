@@ -186,5 +186,29 @@
     "files": [
       "orders.py"
     ]
+  },
+  {
+    "n": 18,
+    "slug": "small-repairs",
+    "title": "Small repairs",
+    "task": "Fix the capital, the wrong letters and the broken line, then type the new date over the old one. No Insert mode needed.",
+    "hint": "~ flips a capital, r swaps a letter, J joins, R types over.",
+    "solution": "~jlre$hrrjJJj0f0R2027-01-15<Esc>:wq<CR>",
+    "files": [
+      "notice.txt"
+    ]
+  },
+  {
+    "n": 19,
+    "slug": "more-files",
+    "title": "From two files, three",
+    "task": "Put the text of tools.txt under the \"Tools\" line, turn every spelling of lamp into wick, save a copy as backup.txt, then save and quit.",
+    "hint": ":r tools.txt, then :set ic, then :%s, then :w backup.txt.",
+    "solution": ":r tools.txt<CR>:set ic<CR>:%s/lamp/wick/g<CR>:w backup.txt<CR>:wq<CR>",
+    "files": [
+      "list.txt",
+      "tools.txt",
+      "backup.txt"
+    ]
   }
 ]

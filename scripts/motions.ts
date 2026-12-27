@@ -39,6 +39,18 @@ export class Motions {
         const flip = { f: 'F', F: 'f', t: 'T', T: 't' } as const;
         return this.find(line, ch, n, m === ';' ? last.cmd : flip[last.cmd], last.char, true);
       }
+      case '}': case '{': {
+        const d = m === '}' ? 1 : -1;
+        let l = line;
+        for (let i = 0; i < n; i++) {
+          while (lines[l] === '') l += d;
+          while (lines[l]) l += d;
+          if (i < n - 1 && (l < 0 || l >= lines.length)) return null;
+          if (l < 0) return [0, 0];
+          if (l >= lines.length) return [lines.length - 1, end(lines.length - 1)];
+        }
+        return [l, 0];
+      }
       case 'f': case 'F': case 't': case 'T': return this.find(line, ch, n, m[0] as Find['cmd'], m[1], false);
       case '%': return this.match(line, ch);
       default: return null;

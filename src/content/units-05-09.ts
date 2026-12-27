@@ -43,16 +43,22 @@ export const unit5 = unit(5, {
 });
 
 export const unit6 = unit(6, {
-  name: 'The Pruning Room', topic: 'x dd u Ctrl-r',
+  name: 'The Pruning Room', topic: 'x r ~ J R dd u Ctrl-r',
   story: 'The walking is done for now. Here the pages themselves are sick. Tilde hands you a small pair of scissors. "Cut boldly. In Vim, nothing is ever really lost."',
   palette: { bg: '#1c2412', deep: '#31401c', glow: '#ffe28a', accent: '#a3d55d' },
   levels: [
     bench('Snip', 'x deletes the character you are on. Fix the double letters.', {
       cards: ['x'], guided: true, text: 'the flaame wannders', start: '0:aam', goal: 'the flame wanders', solution: 'xfnx',
     }),
+    bench('One for one', 'r and a letter swaps one character, with no trip to Insert mode. ~ flips the case, small to capital or back.', {
+      cards: ['r', '~'], guided: true, text: 'tilde reads the lomp by night', goal: 'Tilde reads the lamp by night', solution: '~fora',
+    }),
     bench('Whole branches', 'dd deletes a line. Give it a count to take several.', {
       cards: ['dd'], guided: true, text: 'roses\nweeds\ntulips\nweeds\nweeds\nweeds\nmoss', start: '1:^',
       goal: 'roses\ntulips\nmoss', solution: 'ddj3dd',
+    }),
+    bench('Joinery', 'J pulls the next line up on to this one. It tidies the space between them.', {
+      cards: ['J'], guided: true, text: 'oil,\n    wick,\n    match\nand a steady hand', goal: 'oil, wick, match\nand a steady hand', solution: 'JJ',
     }),
     bench('Second thoughts', 'Delete all three lines with 3dd, feel terrible, then press u. Now remove only the map.', {
       cards: ['u'], guided: true, text: 'Do not delete:\n1. the recipe for light\n2. the map\n3. the names of friends', start: '1:^',
@@ -61,6 +67,13 @@ export const unit6 = unit(6, {
     }),
     bench('Time travel', 'Ctrl-r is redo. Cut the rot with xxx, undo it, then decide you were right after all.', {
       cards: ['C-r'], guided: true, text: 'xxxhope', goal: 'hope!', solution: '3xu<C-r>A!<Esc>',
+    }),
+    bench('Typeover', 'R lays new letters over the old ones, so the table keeps its shape. Backspace puts them back.', {
+      cards: ['R'], guided: true, text: '| door | open |\n| lamp | dark |', start: '0:open', goal: '| door | shut |\n| lamp | glow |', solution: 'Rshut<Esc>jbRglow<Esc>',
+    }),
+    bench('Proofreader', 'Small wounds, small tools. Nothing here needs Insert mode.', {
+      uses: ['r', '~', 'J', 'R'], text: 'the archive forgets nothing\nbut it does mislay\nthe odd\nlettar\nshelf 0000-00, no light', goal: 'The Archive forgets nothing\nbut it does mislay the odd letter\nshelf 1204-77, no light',
+      solution: '~fa~jJJ$hrej^wR1204-77<Esc>', hint: '~ for the capitals, J twice, r for the one bad letter, R for the number.',
     }),
     bench('Overgrown', 'A real little mess. Prune it until it matches.', {
       uses: ['x', 'dd', 'f'], text: T`

@@ -14,7 +14,7 @@ export interface Skill {
   what: string;
   /** Memory hook. */
   hook: string;
-  demo: { text: string; at?: [number, number]; keys: string };
+  demo: { text: string; at?: [number, number]; keys: string; view?: number };
   /** Motions this unlocks in treks. {c} stands for any character. */
   moves?: string[];
 }
@@ -35,7 +35,7 @@ export const SKILLS: Skill[] = [
   s(1, 'O', 'O', 'Open line above', 'Make a new line over this one and start typing.', 'Big O floats up', { text: 'two', keys: 'Oone<Esc>' }),
   s(1, 'w-cmd', ':w', 'Write', 'A colon opens the command line. :w Enter saves the file.', 'w for write', { text: 'saved', keys: ':w<CR>' }),
   s(1, 'q-cmd', ':q', 'Quit', 'Close the file. Vim refuses if you have unsaved changes.', 'q for quit', { text: 'bye', keys: ':q<CR>' }),
-  s(1, 'wq-cmd', ':wq', 'Write and quit', 'Save, then leave. Commands stack.', 'write + quit', { text: 'done', keys: ':wq<CR>' }),
+  s(1, 'wq-cmd', ':wq', 'Write and quit', 'Save, then leave. Commands stack. ZZ does the same without the colon.', 'write + quit', { text: 'done', keys: ':wq<CR>' }),
   s(1, 'q!-cmd', ':q!', 'Quit, drop changes', 'Leave and throw away your edits. The ! means "I am sure".', 'Slam the door', { text: 'oops', keys: ':q!<CR>' }),
 
   // 2 hjkl
@@ -54,6 +54,9 @@ export const SKILLS: Skill[] = [
   s(4, '^', '^', 'First real character', 'Goes to the first character that is not a space. The one you want in code.', '^ starts the line, as in regex', { text: '    return x', at: [0, 11], keys: '^' }, ['^']),
   s(4, 'gg', 'gg G', 'Top and bottom', 'gg goes to the first line, G to the last.', 'G for ground', { text: 'roof\na\nb\nfloor', keys: 'Ggg' }, ['gg', 'G']),
   s(4, 'nG', '7G', 'Go to line', 'A count before G goes to that line. Compilers give you line numbers. This is how you use them.', 'Number, then Go', { text: 'one\ntwo\nthree\nfour', keys: '3G' }, []),
+  s(4, '{}', '{ }', 'Blank line to blank line', '} jumps down to the next blank line, { up to the last one. Code comes in blocks, so this is a fast way through it.', 'Curly like the blocks it skips', { text: 'a\na\n\nb\nb\n\nc', keys: '}}{' }, ['{', '}']),
+  s(4, 'C-d', 'Ctrl-d Ctrl-u', 'Half a page', 'Ctrl-d moves down half a screen, Ctrl-u up. You keep your place, because half of what you saw is still there.', 'd for down, u for up', { text: 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten', keys: '<C-d><C-d><C-u>', view: 5 }, ['<C-d>', '<C-u>']),
+  s(4, 'zz', 'zz', 'Centre the screen', 'Your cursor stays put and the page slides, until your line is in the middle. zt puts it at the top, zb at the bottom.', 'Your eyes can rest: zz', { text: 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten', keys: 'jjjjjzz', view: 5 }, ['zz', 'zt', 'zb']),
 
   // 5 find
   s(5, 'f', 'f{c} F{c}', 'Find a character', 'f then a character flies to its next match on this line. F looks backwards.', 'f for find', { text: 'a needle, a stitch', keys: 'f,F ' }, ['f{c}', 'F{c}']),
@@ -63,9 +66,13 @@ export const SKILLS: Skill[] = [
 
   // 6 delete / undo
   s(6, 'x', 'x', 'Delete a character', 'Removes the character under the cursor. 3x removes three.', 'x it out', { text: 'flaame', at: [0, 2], keys: 'x' }),
+  s(6, 'r', 'r{c}', 'Replace one character', 'r and a letter swaps the one under the cursor. You never leave Normal mode.', 'r for replace', { text: 'lomp', at: [0, 1], keys: 'ra' }),
+  s(6, '~', '~', 'Flip the case', 'Turns a into A and A into a, then steps right. 4~ does four.', 'A wave, up and down', { text: 'wick', keys: '~' }),
   s(6, 'dd', 'dd', 'Delete a line', 'Removes the whole line. 3dd removes three.', 'Double d, whole line', { text: 'keep\njunk\nkeep', at: [1, 0], keys: 'dd' }),
+  s(6, 'J', 'J', 'Join lines', 'Pulls the next line up on to the end of this one, with a single space between.', 'J for join', { text: 'one\n  two\nthree', keys: 'JJ' }),
   s(6, 'u', 'u', 'Undo', 'Takes back the last change. Press again to go further. Experiment freely.', 'u for undo', { text: 'precious', keys: 'xxuu' }),
   s(6, 'C-r', 'Ctrl-r', 'Redo', 'Undid too far? Ctrl-r brings the change back.', 'r for redo', { text: 'precious', keys: 'xu<C-r>' }),
+  s(6, 'R', 'R', 'Type over', 'Replace mode: what you type covers what was there, so columns stay in line. Backspace puts the old letters back.', 'Big R keeps replacing', { text: '| open |', at: [0, 2], keys: 'Rshut<Esc>' }),
 
   // 7 operators
   s(7, 'd', 'd{motion}', 'Delete over a motion', 'd waits for a motion, then deletes what it crosses. dw, d$, dt) all just work.', 'Verb + distance', { text: 'burn this word', at: [0, 5], keys: 'dw' }),
@@ -101,6 +108,7 @@ export const SKILLS: Skill[] = [
   s(12, ':s-g', ':s/a/b/g', 'Every match on the line', 'The g flag replaces them all, not just the first.', 'g for greedy', { text: 'red ink, red pen', keys: ':s/red/blue/g<CR>' }),
   s(12, ':%s', ':%s/a/b/g', 'The whole file', '% means every line. You can also give a range, like :2,5s.', '% is 100% of the file', { text: 'red\nred red\nred', keys: ':%s/red/blue/g<CR>' }),
   s(12, ':s-c', ':%s/a/b/gc', 'Ask me first', 'The c flag stops at each match. Answer y or n.', 'c for confirm', { text: 'cat cat cat', keys: ':s/cat/dog/gc<CR>yny' }),
+  s(12, ':set', ':set ic', 'Ignore capitals', 'Searches care about capitals. :set ic makes them stop, :set noic undoes that. More switches: :set nu for line numbers, and :noh to clear old highlights.', 'ic for ignore case', { text: 'Lamp LAMP', keys: ':set ic<CR>:s/lamp/wick/g<CR>' }),
 
   // 13 registers
   s(13, '"a', '"ay "ap', 'Named registers', 'Put "a before a yank, delete or put to use drawer a. There are 26 drawers.', 'Open drawer a, then act', { text: 'one\ntwo\nthree', keys: '"ayyjdd"ap' }),
@@ -116,12 +124,16 @@ export const SKILLS: Skill[] = [
   s(15, 'm', 'ma', 'Set a mark', 'Ties a ribbon named a to this exact spot.', 'm for mark', { text: 'here\nthere', at: [0, 2], keys: 'maj' }, ['m{c}']),
   s(15, '`', '`a \'a', 'Go to a mark', '`a returns to the exact spot. \'a goes to the start of that line.', 'Backtick is precise, quote is roomy', { text: '  here\nthere\nfar', at: [0, 4], keys: 'maG`aG\'a' }, ['`{c}', '\'{c}']),
   s(15, '``', '``', 'Back where I was', 'After a big jump, `` takes you back. Press again to swap.', 'There and back', { text: 'start\n\n\nend', at: [0, 3], keys: 'G````' }, ['`{c}']),
+  s(15, 'C-o', 'Ctrl-o Ctrl-i', 'Older, newer', 'Vim remembers every big jump. Ctrl-o walks back through them, Ctrl-i forward again.', 'o for older, i is right beside it', { text: 'start\n\n\nend', at: [0, 3], keys: 'Ggg<C-o><C-o><C-i>' }, ['<C-o>', '<C-i>']),
 
   // 16 buffers and windows
   s(16, ':e', ':e file', 'Edit another file', 'Opens a file in this window. The old one stays loaded as a buffer.', 'e for edit', { text: 'a.txt', keys: ':e b.txt<CR>' }),
   s(16, ':ls', ':ls :b', 'List and switch', ':ls lists open buffers. :b2 or :b name switches. :bn goes to the next.', 'ls, like the shell', { text: 'a.txt', keys: ':ls<CR>' }),
   s(16, ':sp', ':sp :vs', 'Split the window', ':vs file opens it side by side, :sp one above the other.', 'vs for side versus side', { text: 'a.txt', keys: ':vs<CR>' }),
   s(16, 'C-w', 'Ctrl-w {hjkl}', 'Move between windows', 'Ctrl-w then a direction moves to that window. Ctrl-w w cycles. :q closes one.', 'w for window, hjkl as always', { text: 'a.txt', keys: ':vs<CR>' }),
+  s(16, ':r', ':r file', 'Read a file in', 'Puts the text of another file under your line.', 'r for read', { text: 'above\nbelow', keys: ':r b.txt<CR>' }),
+  s(16, ':w-name', ':w name', 'Save a copy', 'Writes the text to a new file. You stay in the old one.', 'write, to there', { text: 'draft', keys: ':w copy.txt<CR>' }),
+  s(16, ':help', ':help x', 'Ask Vim', 'The whole manual is built in. :help J explains J, :help :w explains :w. It opens in a split, so :q closes it.', 'Help is one colon away', { text: 'lost', keys: ':help J<CR>' }),
 ];
 
 export const SKILL = new Map(SKILLS.map((k) => [k.id, k]));

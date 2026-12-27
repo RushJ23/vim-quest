@@ -4,7 +4,7 @@ import type { Level } from '../content/types';
 import { grade, newCard, type CardState, type Grade } from './srs';
 
 export interface Save {
-  v: 1;
+  v: 2;
   levels: Record<string, { sparks: number; best: number; plays: number }>;
   skills: Record<string, CardState>;
   pages: number[];
@@ -19,14 +19,24 @@ export interface Save {
 
 const KEY = 'vim-quest';
 const fresh = (): Save => ({
-  v: 1, levels: {}, skills: {}, pages: [], streak: { last: '', days: 0, best: 0 },
+  v: 2, levels: {}, skills: {}, pages: [], streak: { last: '', days: 0, best: 0 },
   heat: 0, flame: 0, mute: false, seen: [], unlocked: false,
 });
+
+/** Version 2 added levels in the middle of some units. Old number -> new number. */
+const MOVED: Record<string, string> = {
+  '4-5': '4-9', '4-6': '4-10',
+  '6-2': '6-3', '6-3': '6-5', '6-4': '6-6', '6-5': '6-9',
+  '12-6': '12-8', '15-4': '15-6', '16-5': '16-8',
+};
+const moveLevels = (levels: Save['levels']): Save['levels'] =>
+  Object.fromEntries(Object.entries(levels).map(([id, r]) => [MOVED[id] ?? id, r]));
 
 export function load(): Save {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (raw?.v === 1) return { ...fresh(), ...raw };
+    if (raw?.v === 1) return { ...fresh(), ...raw, v: 2, levels: moveLevels(raw.levels ?? {}) };
+    if (raw?.v === 2) return { ...fresh(), ...raw };
   } catch { /* corrupted or blocked storage: start again */ }
   return fresh();
 }

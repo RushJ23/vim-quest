@@ -18,7 +18,7 @@ export type ExEvent =
   /** A command for the game itself, such as ":hint". */
   | { type: 'game'; command: string };
 
-const EX = /^\s*(w|write|wa|wall|q|quit|clo|close|qa|qall|wq|x|xit|wqa|xa|e|edit|sp|split|new|vs|vsp|vsplit|on|only|winc|wincmd|ls|buffers|files|b|buffer|bn|bnext|bp|bprevious)(!|\s|\d|$)/;
+const EX = /^\s*(w|write|wa|wall|q|quit|clo|close|qa|qall|wq|x|xit|wqa|xa|e|edit|sp|split|new|vs|vsp|vsplit|on|only|winc|wincmd|ls|buffers|files|b|buffer|bn|bnext|bp|bprevious|r|read|h|help)(!|\s|\d|$)/;
 /** Commands for the game rather than for Vim. They cost no keystrokes. */
 export const GAME_COMMANDS = /^\s*(hint|restart|map|mute|cheat|drills|help|solve)\s*$/;
 
@@ -73,6 +73,9 @@ export class Workspace {
   }
   savedText(name: string): string | undefined { return this.buffers.get(name)?.saved ?? this.disk.get(name); }
 
+  /** ZZ is :x and ZQ is :q!. */
+  private bigZ = false;
+
   press(key: string) {
     this.message = '';
     const { pane } = this;
@@ -80,6 +83,12 @@ export class Workspace {
     if (this.ctrlW) {
       this.ctrlW = false;
       this.windowCommand(key.replace(/^<C-(.)>$/, '$1'));
+    } else if (this.bigZ) {
+      this.bigZ = false;
+      if (key === 'Z') this.ex('x');
+      else if (key === 'Q') this.ex('q!');
+    } else if (key === 'Z' && pane.mode === 'normal' && !pane.isPending && !pane.cmdline) {
+      this.bigZ = true;
     } else if (key === '<C-w>' && pane.mode !== 'insert' && !pane.cmdline) {
       this.ctrlW = true;
     } else {
@@ -90,7 +99,7 @@ export class Workspace {
     if (this.active !== last && last.pane.cm) this.pane.adoptRepeat(last.pane);
     this.updateBars();
   }
-  get isPending(): boolean { return this.ctrlW || this.pane.isPending; }
+  get isPending(): boolean { return this.ctrlW || this.bigZ || this.pane.isPending; }
   get pendingWindowKey(): boolean { return this.ctrlW; }
 
   // ---- windows ----
@@ -194,6 +203,16 @@ export class Workspace {
     this.updateBars();
   }
 
+  /** :w! over a file that is already open: every window on it shows the new text. */
+  private reload(name: string, text: string) {
+    const b = this.buffers.get(name);
+    if (!b) return;
+    b.text = b.saved = text;
+    // Its undo history belongs to the old text.
+    b.state = undefined;
+    for (const w of this.windows) if (w.buffer === name) w.pane.loadText(text);
+  }
+
   /** Two windows on one buffer show the same text. */
   private syncTwins() {
     const text = this.pane.text;
@@ -211,6 +230,12 @@ export class Workspace {
   // ---- command line ----
 
   private ex(line: string): void {
+    // Levels that teach :help bring a page of it. Elsewhere it opens the cheat sheet.
+    if (/^\s*h(elp)?(\s|$)/.test(line)) {
+      if (!this.disk.has('help.txt')) this.opts.onEx?.({ type: 'game', command: 'help' });
+      else if (this.active.buffer !== 'help.txt') this.split('column', 'help.txt');
+      return;
+    }
     if (GAME_COMMANDS.test(line)) return this.opts.onEx?.({ type: 'game', command: line.trim() });
     const [, cmd, bang, arg] = /^\s*([a-zA-Z]*)(!?)\s*(.*?)\s*$/.exec(line) ?? [];
     const emit = (e: ExEvent) => this.opts.onEx?.(e);
@@ -225,6 +250,15 @@ export class Workspace {
     const list = [...this.buffers.keys()];
     switch (cmd) {
       case 'w': case 'write':
+        if (arg && arg !== name) {
+          if (this.fileNames.includes(arg) && !bang) { this.message = 'E13: File exists (add ! to override)'; return; }
+          const known = this.fileNames.includes(arg);
+          const text = this.textOf(name);
+          this.disk.set(arg, text);
+          this.message = `"${arg}"${known ? '' : ' [New]'} written`;
+          this.reload(arg, text);
+          return;
+        }
         write(name);
         this.message = `"${name}" written`;
         emit({ type: 'write', file: name });
@@ -244,6 +278,14 @@ export class Workspace {
         emit({ type: 'write', file: name });
         if (cmd.endsWith('a')) emit({ type: 'quit', forced: false }); else quit(false);
         return;
+      case 'r': case 'read': {
+        if (!this.fileNames.includes(arg)) { this.message = arg ? `E484: Can't open file ${arg}` : 'E32: No file name'; return; }
+        const at = this.pane.view.state.doc.line(this.pane.cursor.line + 1).to;
+        const text = this.textOf(arg);
+        this.pane.insertAt(at, `\n${text}`);
+        this.pane.setCursor({ line: this.pane.cursor.line + 1, ch: /^\s*/.exec(text)![0].length });
+        return;
+      }
       case 'e': case 'edit':
         if (arg) this.open(arg);
         else if (bang) { const b = this.buffers.get(name)!; this.pane.loadText(b.saved === '\0' ? b.text : b.saved); }

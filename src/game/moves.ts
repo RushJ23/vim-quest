@@ -1,5 +1,6 @@
 /** Which motions a trek accepts: everything taught up to that point, nothing more. */
 import { SKILLS } from '../content/skills';
+import { parseKeys } from '../engine/keys';
 import type { Level } from '../content/types';
 
 export interface Allowed { moves: string[]; counts: boolean }
@@ -22,8 +23,8 @@ export function isLit(typed: string[], allowed: Allowed): boolean {
     return allowed.moves.includes('0') || allowed.counts;
   }
   return allowed.moves.some((move) => {
-    const [head, arg] = move.split('{');
-    if (arg) return typed[0] === head && typed.length <= 2;
-    return head.startsWith(typed.join('')) && typed.join('').length <= head.length;
+    if (move.endsWith('{c}')) return typed[0] === move[0] && typed.length <= 2;
+    const keys = parseKeys(move);
+    return typed.length <= keys.length && typed.every((k, i) => k === keys[i]);
   });
 }

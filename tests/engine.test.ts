@@ -127,6 +127,46 @@ const CASES: [string, string, number, number, string][] = [
   ['yap P', 'a\nb\n\nc', 0, 0, 'yapP'],
 ];
 
+/** The same, without names: corners found by comparing with real vim. [buffer, line, ch, keys] */
+const PARAS = 'a one\nb\n\n  c two\nd\n\n\ne\nf end';
+const CORNERS: [string, number, number, string][] = [
+ [PARAS, 0,2,'}x'],[PARAS, 0,2,'}ix<Esc>'],[PARAS, 0,2,'}}ix<Esc>'],[PARAS, 0,2,'}}}ix<Esc>'],[PARAS, 8,2,'{ix<Esc>'],[PARAS, 8,2,'{{ix<Esc>'],[PARAS, 8,2,'{{{ix<Esc>'],[PARAS, 0,0,'2}ix<Esc>'],[PARAS, 0,0,'d}'],[PARAS, 4,0,'{{ix<Esc>'],
+ ['abc',0,0,'3rx'],['abc',0,1,'5rx'],['abc',0,0,'2~'],['aBc',0,2,'~'],['abc def',0,0,'r<CR>'],['ab\nab',0,0,'rxj.'],['ab\nab',0,0,'~j0.'],
+ ['a\nb\nc',0,0,'3J'],['a\nb\nc',0,0,'JJ'],['a\n   b\nc',0,0,'J.'],['f(\n  x\n)',0,0,'JJ'],['a \nb',0,0,'J'],['a\n\nb',0,0,'JJ'],['a\nb',1,0,'J'],['a,\nb\nc',0,0,'VjjJ'],['a\nb\nc\nd',0,0,'2J'],
+ ['abcdef',0,1,'Rxyz<Esc>'],['abc',0,1,'Rxyzw<Esc>'],['abcdef',0,1,'Rxyz<BS><BS><Esc>'],['abcdef',0,1,'Rxy<Esc>u'],['abc\nabc',0,0,'Rxy<Esc>j0.'],
+ [PARAS, 0,2,'Gix<Esc><C-o>x'],[PARAS, 0,2,'Ggg<C-o>x'],[PARAS, 0,2,'G3G<C-o><C-o>x'],[PARAS, 0,2,'G3G<C-o><C-o><C-i>x'],[PARAS, 0,2,'G4G<C-o><C-o><C-i><C-i>x'],[PARAS, 0,2,'/two<CR>/end<CR><C-o>x'],[PARAS, 0,2,'/two<CR>/end<CR><C-o><C-o>x'],[PARAS, 0,2,'/two<CR>/end<CR><C-o><C-o><C-i>x'],[PARAS, 0,2,'}}G<C-o>ix<Esc>'],
+ ['one Cat cat',0,0,'/cat<CR>x'],['one cat Cat',0,0,'/Cat<CR>x'],['Cat cat',0,0,':s/cat/x/<CR>'],['Cat cat',0,0,':set ic<CR>:s/cat/x/<CR>'],['a Cat cat',0,0,':set ignorecase<CR>/cat<CR>x'],['Cat a cat',0,0,'*x'],['a cat Cat cat',0,2,'*x'],
+ [PARAS, 0,0,'y}P'],[PARAS, 0,2,'d}'],[PARAS, 4,0,'d{'],[PARAS, 7,0,'d{'],[PARAS, 6,0,'dGP'],[PARAS, 6,0,'dGp'],[PARAS, 0,0,'dG'],['a\n  b\nc\nd',2,0,'dj'],['a\nb\nc\nd',2,0,'VGd'],['a\nb\nc\nd',1,0,'3ddp'],['one two',0,4,'ybP'],['ab\ncd\nef',2,1,'ykP'],['ab\ncd\nef',2,1,'yggP'],['ab\ncd',0,1,'yjp'],['one two',0,4,'y0P'],['ab cd',0,3,'yiwP'],['ab cd',0,4,'yiwP'],['a(bc)',0,3,'yi(P'],['ab\n\ncd',0,0,'vjyP'],['ab\ncd\nef',1,1,'yGP'],['ab cd',0,1,'vey'],['ab cd',0,4,'vbyx'],['a\nb\nc\nd',1,0,'cGx<Esc>'],['a\nb\nc\nd',2,0,'cjx<Esc>'],['a\nb\nc\nd',2,0,'dj.'],['a\n\nb\n\nc',2,0,'dap'],['a\n\nb',2,0,'dap'],['a\n\nb',2,0,'dip'],[PARAS, 6,0,'d}'],[PARAS, 6,0,'dG'],[PARAS, 7,0,'dj'],[PARAS, 7,0,'dG'],[PARAS, 0,0,'vjjd'],[PARAS, 3,2,'d{'],[PARAS, 3,4,'d{'],[PARAS, 4,0,'c{x<Esc>'],[PARAS, 4,0,'y{P'],[PARAS, 8,0,'d}'],[PARAS, 3,2,'d}'],[PARAS, 0,0,'c}x<Esc>'],[PARAS, 3,4,'d}'],[PARAS, 0,2,'}}jd}'],[PARAS, 0,0,'d}.'],[PARAS, 0,0,'v}d'],
+ [PARAS, 0,2,'3<C-d>x'],[PARAS, 0,2,'3<C-d><C-d>x'],[PARAS, 8,2,'2<C-u>x'],[PARAS, 1,0,'3<C-u>x'],[PARAS, 0,2,'20<C-d>x'],
+ ['abcd\nabcd',0,1,'Rxy<Esc>j.'],['ab',0,1,'Rxyz<BS><BS><BS><BS><Esc>'],['ab cd',0,0,'qaRxy<Esc>q'],['cat CAT',0,0,':s/CAT/x/i<CR>'],['Cat cat',0,0,':set ic scs<CR>/Cat<CR>x'],['a b',0,0,'rb..'],['ab',0,0,'~~~'],['ab\ncd',0,0,'~u'],['a\nb',0,0,'Ju'],['one two',0,4,'~hr1u'], ['a\nLamp\nlamp',0,0,'/\\clamp<CR>x'], ['a\nLamp\nlamp',0,0,'/lamp\\c<CR>nx'], ['a Lamp\nlamp',0,0,':%s/\\clamp/w/<CR>'], ['a - b\nc - d',1,2,'#x'], ['a - b\nc - d',0,2,'*x'], ['a.b\naxb\na.b',0,1,'*x'], ['a\n(b',0,0,'/(<CR>x'], ['x [a] y\n[a]',0,0,'/\\[a\\]<CR>nx'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',2,1,'Ggg<C-o><C-o>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',2,1,'Ggg<C-o><C-o><C-i>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',2,1,'Ggg3G<C-o><C-o><C-o>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',0,0,'G2G4G<C-o><C-o><C-i><C-i><C-i>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',1,1,'<C-o>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',1,1,'G<C-o><C-o><C-o>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',1,1,'G2<C-o>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',1,1,'G``x``x'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',3,0,'/six<CR>gg``'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',3,2,"Ggg''"],
+  ['one\ntwo\nthree\nfour\nfive\nsix',0,0,'3Gdd<C-o><C-i>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',2,0,'G3Ggg<C-o><C-o><C-i>'],
+  ['one\ntwo\nthree\nfour\nfive\nsix',0,0,'yy@1'],['a\nx b x\nc x',0,0,':%s/x/y/g<CR>ggu'],['a\nb\nc',0,0,'ddpu'],['a\nb\nc',0,0,'ddpuu'],['  a\nb',0,2,'JGu'],['a\nb',0,0,'yy3pggu'],['a\nb\nc',1,0,'yy2pu'],['a\nb\nc',1,0,'yyPu'],['a\nb\nc',1,0,'ox<Esc>u'],['a\nb\nc',1,0,'yyPGu'],['ab\ncd',1,1,'ox<CR>y<Esc>u'],[PARAS,6,0,'dGu'],['a\nb\nc',1,0,'2ddu'],['a\nb\nc',1,0,'2dduu'],
+ ['Cat cat',0,0,':set ic<CR>:s/Cat/x/g<CR>'],['Ink\nx INK\nink',0,0,':set ic<CR>:%s/ink/jam/g<CR>'],['Ink\nx INK\nink\nok',0,0,':set ic<CR>/ink<CR>ddn.'],['a B b',0,0,':set ic<CR>:set noic<CR>/b<CR>x'],
+  // Found in review.
+  ['aa bb cc\ndd ee ff\ngg',0,3,'qaxwxq@auux'], ['aa bb\ncc dd\nee',0,3,'qaAz<Esc>jq@aux'], ['aa bb\ncc dd\nee',0,3,'qadwjq@aux'],
+  ['a\nb\nc\nd',0,0,'xuGu'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',1,3,'xuGux'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',0,1,'qaxjxq@au'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',2,3,'dggu'], ['aa bb\n  cc dd\nee ff\n\ngg hh\n    last one',2,3,'dGu'],
+  ['ee ff\n\ngg hh',1,0,'ceQ<Esc>'], ['ee ff\n\ngg hh',1,0,'cEQ<Esc>'], ['ee ff\n\ngg hh',1,0,'cWQ<Esc>'],
+  ['a\nb\n\nc',0,0,'9}x'], ['a\nb\n\nc',0,0,'d9}'], ['a\nb\n\nc',3,0,'9{x'], ['a\nb\n\nc',0,0,'2}x'], ['a\nb\n\nc',3,0,'2{x'], ['a\nb\n\nc',0,0,'3}x'],
+  ['a\nb\nc\nd',2,0,'OQ<Esc>udd'], ['a\nb\nc\nd',2,0,'ddPudd'], ['  aa\n  cc dd',1,3,'oQ<Esc>ux'], ['  aa\n  cc dd\nee',1,4,'dduux'], ['  aa\n  cc dd\nee',1,4,'ddux'],
+  ['  aa bb\n  cc dd\nee',0,5,'2ddux'], ['  aa bb\n  cc dd\nee',0,5,'ccx<Esc>ux'], ['aa bb\ncc dd\nee',1,3,'dkux'], ['aa bb\ncc dd\nee',1,3,'dGux'], ['aa bb\ncc dd\nee',0,3,'Jux'], ['aa bb cc',0,4,'dbux'], ['aa bb cc',0,4,'diwux'], ['aa bb cc',0,4,'Ax<Esc>ux'],
+  ['aa bb cc',0,4,'Ix<Esc>ux'], ['aa bb cc',0,4,'ax<Esc>ux'], ['aa bb cc',0,4,'cwx<Esc>ux'], ['aa bb cc',0,4,'xxuux'], ['aa bb cc',0,4,'xx2ux'], ['aa bb cc\ndd',0,4,'yypux'], ['aa bb cc',0,4,'vbdux'],
+  ['aa bb\ncc dd\nee ff',0,3,'Vjdux'], ['  aa bb\ncc dd',0,4,'>>ux'], ['aa bb cc',0,1,'xwxuux'], ['aa bb cc',0,4,'3rxux'], ['aa bb cc',0,4,'~~ux'],
+  ['aa bb',0,3,'vedi!<Esc>'], ['aa bb',0,3,'vedP'], ['aa bb',0,3,'viwdx'], ['a\n\nb c',1,0,'cwx<Esc>'], ['a\n\nb c',1,0,'dw'], ['a\n\nb c',1,0,'diw'], ['a\n\nb c',1,0,'ciwx<Esc>'],
+  ['a\n\nb c',0,0,'>j'], ['a\n\nb',1,0,'>>'], ['ab cd\nef',0,3,'V~x'], ['ab cd\nef',0,3,'Vjdu'],
+];
+CASES.push(...CORNERS.map(([text, line, ch, keys]): typeof CASES[number] => [`${JSON.stringify(text.slice(0, 12))} ${line}:${ch}`, text, line, ch, keys]));
+
 function run(text: string, line: number, ch: number, keys: string) {
   resetVim();
   const p = new Pane(text, { line, ch });
@@ -151,6 +191,12 @@ describe('engine matches real vim', () => {
 describe('pane', () => {
   it('parses key notation', () => {
     expect(parseKeys('d<Esc><C-r>a<lt><b')).toEqual(['d', '<Esc>', '<C-r>', 'a', '<', '<', 'b']);
+  });
+  it('undoes to the right line after a long session', () => {
+    const p = new Pane(Array.from({ length: 150 }, () => 'ab').join('\n'));
+    for (let i = 0; i < 135; i++) { p.press('x'); p.press('j'); }
+    for (let i = 0; i < 20; i++) p.press('u');
+    expect(p.cursor.line).toBe(115);
   });
   it('exposes the command line while typing', () => {
     const p = new Pane('hello');
