@@ -96,6 +96,16 @@ describe('a window shorter than the page', () => {
   });
 });
 
+describe('what Vim says back', () => {
+  const said = (events: any[]) => events.find((e) => e.type === 'message')?.text;
+  it('answers a command it does not have, and a pattern that is not there', () => {
+    const bench = new BenchRun(level('12-1') as Bench);
+    expect(said(type(bench, ':foo<CR>'))).toBe('E492: Not an editor command: foo');
+    expect(said(type(bench, '/zebra<CR>'))).toBe('E486: Pattern not found: zebra');
+    expect(said(type(bench, ':s/zebra/x/g<CR>'))).toBe('E486: Pattern not found: zebra');
+  });
+});
+
 describe('benches', () => {
   it('reads files in, saves copies, and will not overwrite one by accident', () => {
     const w = new Workspace({ file: 'a', text: 'one\ntwo', files: { b: '  bee\nbop' } });

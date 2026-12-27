@@ -296,7 +296,10 @@ export class Pane {
     const el = this.view.dom.querySelector('.cm-vim-message');
     const text = el?.textContent ?? '';
     if (close) close();
-    return text;
+    // Say it as Vim says it, so the player can look it up later.
+    return text
+      .replace(/^Not an editor command ":(.*)"$/, 'E492: Not an editor command: $1')
+      .replace(/^No match(?:es)? (?:for|found) .*$|^\(pattern not found.*$/i, () => `E486: Pattern not found: ${register('/').replace(/\/[a-z]*$/, '')}`);
   }
 
   /** Swap in another buffer, as :e and :b do. */

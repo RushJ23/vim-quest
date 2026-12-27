@@ -67,6 +67,10 @@ test('mistakes, hints, restart and quitting to the map', async ({ page }) => {
   await expect(page.locator('.bubble')).toContainText('not lit yet');
   await pressKeys(page, 'll');
   await expect(page.locator('.counter b')).toHaveText('2');
+  await pressKeys(page, ':foo<CR>');
+  await expect(page.locator('.statusline')).toContainText('E492');
+  await pressKeys(page, ':w<CR>');
+  await expect(page.locator('.bubble')).toContainText('A real command');
   await pressKeys(page, ':restart<CR>');
   await expect(page.locator('.counter b')).toHaveText('0');
   await pressKeys(page, ':q<CR>');
@@ -92,6 +96,13 @@ test('a tall page scrolls, and the moon ember waits for zz', async ({ page }) =>
   await expect(page.locator('.bubble')).toContainText('moonbeam');
   await pressKeys(page, 'zz9Gzz$');
   await expect(result(page)).toHaveText('Par. Perfect.');
+});
+
+test('drills are offered only when there are enough to ask', async ({ page }) => {
+  const card = { box: 1, due: 0, seen: 1, missed: 0, slow: 0 };
+  await seed(page, { skills: { i: card, esc: card } });
+  await page.goto('/');
+  await expect(page.locator('.map-keys')).not.toContainText('due');
 });
 
 test('a save from the first version keeps its progress', async ({ page }) => {

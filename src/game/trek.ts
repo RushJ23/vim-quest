@@ -13,6 +13,7 @@ export type TrekEvent =
   /** Standing on a moon ember outside the moonlight. */
   | { type: 'cold' }
   | { type: 'scroll' }
+  | { type: 'message'; text: string }
   | { type: 'game'; command: string }
   | { type: 'flood'; line: number }
   | { type: 'win' }
@@ -107,6 +108,7 @@ export class TrekRun {
       events.push({ type: 'scroll' });
       this.land(to, events);
     }
+    if (pane.message) events.push({ type: 'message', text: pane.message });
     if (!this.over) this.rise(events);
     return events;
   }

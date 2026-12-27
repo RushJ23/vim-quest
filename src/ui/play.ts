@@ -186,6 +186,10 @@ export class PlayScreen implements Screen {
       case 'mute': this.app.toggleMute(); break;
       case 'cheat': case 'help': this.app.showCheat(true); break;
       case 'drills': this.app.showDrills(); break;
+      case '': break;
+      default: // only treks send these on: at a bench Vim itself answers
+        if (/^([\d%.,$'<>]|w|x|e|s|r|g|b|ls|sp|vs|set|noh|d|m|norm)/.test(c)) this.say('A real command, but there is nothing here to use it on. This part is all about moving.');
+        else { this.message = `E492: Not an editor command: ${c}`; this.messageBad = true; }
     }
   }
 

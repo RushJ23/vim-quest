@@ -143,7 +143,10 @@ export class App {
 
   private unlockedFlames() { const n = totalSparks(this.save); return FLAMES.filter((f) => f.need <= n).length; }
 
-  dueCount() { return Object.values(this.save.skills).filter((c) => isDue(c)).length; }
+  dueCount() {
+    if (learned(this.save).length < 3) return 0; // too few to make a session of
+    return Object.values(this.save.skills).filter((c) => isDue(c)).length;
+  }
 
   /** A short mixed session, worst commands first. */
   showDrills() {
