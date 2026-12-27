@@ -73,6 +73,9 @@ export class Workspace {
   }
   savedText(name: string): string | undefined { return this.buffers.get(name)?.saved ?? this.disk.get(name); }
 
+  /** ZZ is :x and ZQ is :q!. */
+  private bigZ = false;
+
   press(key: string) {
     this.message = '';
     const { pane } = this;
@@ -80,6 +83,12 @@ export class Workspace {
     if (this.ctrlW) {
       this.ctrlW = false;
       this.windowCommand(key.replace(/^<C-(.)>$/, '$1'));
+    } else if (this.bigZ) {
+      this.bigZ = false;
+      if (key === 'Z') this.ex('x');
+      else if (key === 'Q') this.ex('q!');
+    } else if (key === 'Z' && pane.mode === 'normal' && !pane.isPending && !pane.cmdline) {
+      this.bigZ = true;
     } else if (key === '<C-w>' && pane.mode !== 'insert' && !pane.cmdline) {
       this.ctrlW = true;
     } else {
@@ -90,7 +99,7 @@ export class Workspace {
     if (this.active !== last && last.pane.cm) this.pane.adoptRepeat(last.pane);
     this.updateBars();
   }
-  get isPending(): boolean { return this.ctrlW || this.pane.isPending; }
+  get isPending(): boolean { return this.ctrlW || this.bigZ || this.pane.isPending; }
   get pendingWindowKey(): boolean { return this.ctrlW; }
 
   // ---- windows ----

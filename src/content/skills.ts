@@ -35,7 +35,7 @@ export const SKILLS: Skill[] = [
   s(1, 'O', 'O', 'Open line above', 'Make a new line over this one and start typing.', 'Big O floats up', { text: 'two', keys: 'Oone<Esc>' }),
   s(1, 'w-cmd', ':w', 'Write', 'A colon opens the command line. :w Enter saves the file.', 'w for write', { text: 'saved', keys: ':w<CR>' }),
   s(1, 'q-cmd', ':q', 'Quit', 'Close the file. Vim refuses if you have unsaved changes.', 'q for quit', { text: 'bye', keys: ':q<CR>' }),
-  s(1, 'wq-cmd', ':wq', 'Write and quit', 'Save, then leave. Commands stack.', 'write + quit', { text: 'done', keys: ':wq<CR>' }),
+  s(1, 'wq-cmd', ':wq', 'Write and quit', 'Save, then leave. Commands stack. ZZ does the same without the colon.', 'write + quit', { text: 'done', keys: ':wq<CR>' }),
   s(1, 'q!-cmd', ':q!', 'Quit, drop changes', 'Leave and throw away your edits. The ! means "I am sure".', 'Slam the door', { text: 'oops', keys: ':q!<CR>' }),
 
   // 2 hjkl
