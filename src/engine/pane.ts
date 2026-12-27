@@ -91,8 +91,8 @@ export class Pane {
   get cursor(): Spot {
     const v = this.vimState;
     if (v?.visualMode && v.sel?.head) {
-      const { line, ch } = v.sel.head;
-      return { line, ch };
+      const line = Math.min(v.sel.head.line, this.view.state.doc.lines - 1);
+      return { line, ch: Math.min(v.sel.head.ch, this.view.state.doc.line(line + 1).length) }; // Ctrl-v $ says Infinity
     }
     const p = this.cm.getCursor();
     return { line: p.line, ch: p.ch };

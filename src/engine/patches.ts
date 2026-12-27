@@ -21,7 +21,53 @@ export function patchEngine() {
     return { line, ch: Math.min(start.ch, this.getLine(line).length) };
   };
 
+  // Positions remembered from a longer text must not throw.
+  const posFromIndex = proto.posFromIndex;
+  proto.posFromIndex = function (offset: number) {
+    return posFromIndex.call(this, Math.max(0, Math.min(offset, this.cm6.state.doc.length)));
+  };
+
+  // Searching: \c anywhere in a pattern ignores case, and "#" on a "-" must not become an invalid \-.
+  const getSearchCursor = proto.getSearchCursor;
+  proto.getSearchCursor = function (query: RegExp | string, ...rest: any[]) {
+    if (query instanceof RegExp) {
+      const plain = query.source.replace(/(^|[^\\])\\c/g, '$1');
+      const flags = plain === query.source || query.ignoreCase ? query.flags : `${query.flags}i`;
+      const loose = plain.replace(/\\([^\w\s^$\\.*+?()[\]{}|/])/g, '$1');
+      const valid = [plain, loose].find((s) => { try { return new RegExp(s, 'u'); } catch { return false; } });
+      query = new RegExp(valid ?? '(?!)', flags);
+    }
+    return getSearchCursor.call(this, query, ...rest);
+  };
+
+  // The search prompt compiles the pattern at every key, and "/(" is not a pattern yet.
+  const openDialog = proto.openDialog;
+  proto.openDialog = function (template: any, callback: any, options: any = {}) {
+    const calm = (f: any) => f && ((...args: any[]) => {
+      try { return f(...args); } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
+    });
+    return openDialog.call(this, template, calm(callback), { ...options, onKeyDown: calm(options.onKeyDown), onKeyUp: calm(options.onKeyUp) });
+  };
+
   const { motions, actions, operators } = grabInternals();
+
+  // @x plays any register. The engine assumes it was recorded, and trips when it was only yanked.
+  const replayMacro = actions.replayMacro;
+  let playing = 0;
+  actions.replayMacro = function (cm: any, args: any, vim: any) {
+    const { registerController, macroModeState } = (Vim as any).getVimGlobalState_();
+    const name = args.selectedCharacter === '@' ? macroModeState.latestRegister : args.selectedCharacter;
+    // A macro that calls itself has to end some time: ours do not stop at the first failure.
+    if (!name || playing > 20 || !registerController.isValidRegister(name)) return;
+    const register = registerController.getRegister(name);
+    const real = register.insertModeChanges;
+    if (!real) return;
+    register.insertModeChanges = new Proxy(real, {
+      get: (t, k) => Reflect.get(t, k) ?? (typeof k === 'string' && /^\d+$/.test(k) ? { changes: [] } : undefined),
+    });
+    playing++;
+    try { replayMacro.call(this, cm, args, vim); } finally { playing--; register.insertModeChanges = real; }
+  };
 
   // di{ on a multi-line block works on whole lines in Vim: the braces keep their own lines.
   // da" also takes the white space after the closing quote (or before, if there is none after).
@@ -288,9 +334,44 @@ function withCase(query: RegExp): RegExp {
   return new RegExp(query.source, query.flags.replace('i', '') + (ignore ? 'i' : ''));
 }
 
+/** Vim's jump list, one per window. The stock one is shared, so it leaked places between files. */
+function jumpList() {
+  interface Mark { find(): { line: number; ch: number } | null }
+  const lists = new WeakMap<object, { marks: Mark[]; at: number; last?: Mark }>();
+  const of = (cm: any) => {
+    if (!lists.has(cm)) lists.set(cm, { marks: [], at: 0 });
+    return lists.get(cm)!;
+  };
+  const push = (cm: any, pos: any) => {
+    const list = of(cm);
+    list.last = cm.setBookmark(pos) as Mark;
+    // Each line is remembered once, at its latest visit.
+    list.marks = list.marks.filter((m) => { const p = m.find(); return p && p.line !== pos.line; });
+    list.marks.push(list.last);
+    list.at = list.marks.length;
+  };
+  return {
+    cachedCursor: undefined,
+    add(cm: any, from: any, to: any) { if (from.line !== to.line || from.ch !== to.ch) push(cm, from); },
+    find: (cm: any) => of(cm).last?.find() ?? null,
+    move(cm: any, by: number) {
+      const list = of(cm);
+      if (list.at + by < 0 || list.at + by >= list.marks.length + (by < 0 ? 1 : 0)) return undefined;
+      if (list.at === list.marks.length) {
+        push(cm, cm.getCursor());
+        list.at--;
+        if (list.at + by < 0) return undefined;
+      }
+      list.at += by;
+      return list.marks[list.at];
+    },
+  };
+}
+
 /** Call after every reset of the engine's global state, which holds the current search. */
 export function patchGlobals() {
   const state = (Vim as any).getVimGlobalState_();
+  state.jumpList = jumpList();
   let query: RegExp | undefined = state.query;
   Object.defineProperty(state, 'query', {
     configurable: true, enumerable: true, get: () => query, set: (q) => { query = q && withCase(q); },
