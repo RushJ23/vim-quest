@@ -65,6 +65,7 @@ button.go:hover { background: color-mix(in srgb, var(--glow) 80%, #fff); }
 .win { flex: 1; min-width: 0; min-height: 90px; display: flex; flex-direction: column; opacity: .6; }
 .win.active { opacity: 1; }
 .split > * + * { border-left: 2px solid var(--deep); }
+.split.column > .win { flex: 1 0 auto; }
 .split.column > * + * { border-left: 0; border-top: 2px solid var(--deep); }
 .winbar { font: 400 .8rem var(--mono); padding: 5px 12px; background: var(--deep); }
 .win.active .winbar { background: var(--glow); color: #26121a; }

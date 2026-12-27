@@ -7,7 +7,7 @@
  * word and tides count too.
  */
 import '../tests/setup';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { formatKeys, parseKeys } from '../src/engine/keys';
 import { installClipboard, resetVim } from '../src/engine/pane';
@@ -29,8 +29,10 @@ function solve(level: Trek): string | null {
   const gate = `${level.map.gate.line}:${level.map.gate.ch}`;
   const full = (1 << goals.length) - 1;
 
+  const gaps = lines.includes('');
   // Only motions with a fixed meaning. /, m, ` and * need a human.
-  const plain = allowed.moves.filter((m) => !/[/?`'{*#]|^m|^[nN]$|^[;,]$/.test(m));
+  const plain = allowed.moves.filter((m) => (gaps || !'{}'.includes(m)) && !/[/?`'*#]|\{c\}|^m|^z|<C-.>|^[nN]$|^[;,]$/.test(m));
+  // { and } on a page without gaps are only an odd way to write gg and G. Leave those to the player.
   const finds = allowed.moves.filter((m) => /^[fFtT]\{/.test(m)).map((m) => m[0]);
   const repeats = allowed.moves.filter((m) => m === ';' || m === ',');
   const maxCount = Math.max(lines.length, ...lines.map((l) => l.length));
@@ -54,7 +56,7 @@ function solve(level: Trek): string | null {
     const out = [...base];
     for (let n = 2; n <= Math.min(maxCount, 80); n++) {
       for (const m of base) {
-        if (m === 'gg' || m === '0' || m === '^' || m === '%' || m === '$') continue;
+        if (m === 'gg' || m === '0' || m === '^' || m === '%' || m === '$' ) continue;
         if (n > (/^[fFtT]/.test(m) ? 3 : 9) && !['h', 'l', 'j', 'k', 'G'].includes(m)) continue;
         if (n > lines.length && ['j', 'k', 'G'].includes(m)) continue;
         out.push(n + m);
@@ -105,7 +107,7 @@ function solve(level: Trek): string | null {
 
 it('golf', () => {
   installClipboard();
-  const out: Record<string, string> = { ...saved };
+  const out: Record<string, string> = {};
   const report: string[] = [];
   for (const level of LEVELS) {
     if (level.kind !== 'trek' || (only && !only.split(',').includes(level.id))) continue;
@@ -115,6 +117,8 @@ it('golf', () => {
     report.push(`${level.id} ${level.title}: ${found ? `${parseKeys(found).length}  ${found}` : 'NO SOLUTION'}`);
     if (found) out[level.id] = formatKeys(parseKeys(found));
   }
-  writeFileSync('src/content/trek-solutions.json', JSON.stringify(out, null, 2) + '\n');
-  writeFileSync('golf-report.txt', report.join('\n') + '\n');
+  // Read again just before writing, so several runs with different ONLY can work side by side.
+  const now = JSON.parse(readFileSync('src/content/trek-solutions.json', 'utf8'));
+  writeFileSync('src/content/trek-solutions.json', JSON.stringify({ ...now, ...out }, null, 2) + '\n');
+  writeFileSync(`golf-report${only ? `-${only}` : ''}.txt`, report.join('\n') + '\n');
 }, 900_000);

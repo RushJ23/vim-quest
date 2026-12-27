@@ -152,8 +152,84 @@ const HALL = T`
       the moths prefer this room, since it is easy to know where you are
   at the far end is a lantern that has never once been in a rush`;
 
+const ROOMS = T`
+  the hall is built in rooms
+  each one a few lines long
+
+  a cat sleeps in this one
+  it does not wish to move
+
+  here is a bookcase
+  and a smaller bookcase
+  and a book case
+
+  the last room has the lamp`;
+
+/** Taller than the window. */
+const STAIRS = T`
+  the stairwell starts here
+  one step down, and the light thins
+  two steps down, a smell of old glue
+  three, and someone has left a boot
+  four, there is no other boot
+  five steps down, a landing
+  six, the wallpaper gives up
+  seven, the banister is cold
+  eight, a portrait of a moth
+  nine, the moth looks pleased
+  ten steps down, a second landing
+  eleven, a clock with no hands
+  twelve, it is still right twice a day
+  thirteen, nobody counts this one
+  fourteen, counted it, sorry
+  fifteen steps down, a third landing
+  sixteen, a drip
+  seventeen, the same drip
+  eighteen, a bucket, well placed
+  nineteen, the bucket is full
+  twenty steps down, a fourth landing
+  twenty one, the stairs get narrow
+  twenty two, mind the low beam
+  twenty three, that was the beam
+  twenty four, a door, painted shut
+  twenty five steps down, a fifth landing
+  twenty six, the air tastes of ink
+  twenty seven, listen
+  twenty eight, nothing, good
+  twenty nine, almost
+  the bottom, and it is dry`;
+
+const LETTERS = T`
+  a drawer of letters, never sent
+  each one starts well enough
+
+  dear cartographer
+  your map of the cellar is upside down
+  or the cellar is
+
+  dear clockmaker
+  it struck thirteen again
+  we have decided to like it
+
+  dear bookbinder
+  the glue has opinions
+
+  dear neighbours
+  the noise was a piano
+  the second noise was also the piano
+
+  dear moon
+  the skylight is clean now
+  come in whenever you want
+
+  dear reader
+  whoever you turn out to be
+  leave a light on
+
+  and that is all of them`;
+
 export const unit4 = unit(4, {
-  name: 'The Long Halls', topic: '0 ^ $ gg G',
+  name: 'The Long Halls', topic: '0 ^ $ gg G { } Ctrl-d zz',
   story: 'The lines grow long and the pages grow tall. "Edges," says Tilde. "Clever folk travel by edges."',
   palette: { bg: '#0f1f1a', deep: '#17382d', glow: '#ffe08a', accent: '#7ddc7a' },
   levels: [
@@ -171,6 +247,21 @@ export const unit4 = unit(4, {
     trek('Line numbers', 'A count before G goes straight to that line. Error on line 7? 7G.', {
       cards: ['nG'], text: HALL, start: '0:^', embers: ['6:between', '2:every', '7:the', '4:$'], gate: '1:its',
       hint: 'The numbers down the left side count from 1. Type the number, then G.',
+    }),
+    trek('Room to room', '} goes to the next blank line, { to the one before. Paragraphs, functions, verses: anything with gaps.', {
+      cards: ['{}'], guided: true, text: ROOMS, start: '0:^', embers: ['2:^', '9:^'], gate: '5:^', solution: '}}}{',
+    }),
+    trek('The long drop', 'This page is taller than your window. Ctrl-d drops half a screen, Ctrl-u climbs back.', {
+      cards: ['C-d'], guided: true, view: 11, text: STAIRS, start: '0:^', embers: ['10:ten', '20:twenty'], gate: '15:fifteen', solution: '<C-d><C-d><C-d><C-d><C-u>',
+    }),
+    trek('Moonbeam', 'A moonbeam falls across the middle of the window. Moon embers only come loose in it. Stand on one, then zz.', {
+      cards: ['zz'], guided: true, view: 11, text: STAIRS, start: '0:^', embers: [], moons: ['14:fourteen', '8:eight'], gate: '8:$', solution: '15Gzz9Gzz$',
+      hint: 'A long jump centres the page by itself. A short one does not, and then you need zz.',
+    }),
+    trek('Dead letters', 'A tall page with gaps in it, and the moon is up. Use whatever covers the most ground.', {
+      uses: ['{}', 'C-d', 'zz', 'nG', 'gg'], view: 11, text: LETTERS, start: '0:^',
+      embers: ['6:^', '13:^', '26:and'], moons: ['19:the'], gate: '22:dear', solution: '}}}}G20Gzz3j',
+      hint: 'The embers near the top sit on blank lines. The moon ember is on line 20.',
     }),
     trek('Corners', 'Every ember sits at an edge. Two or three keys each, no more.', {
       uses: ['0$', '^', 'gg', 'nG'], text: HALL, start: '4:counted', embers: ['0:$', '1:its', '3:$', '5:on', '8:^', '6:$'], gate: '7:the',

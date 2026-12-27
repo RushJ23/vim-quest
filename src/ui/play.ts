@@ -36,7 +36,7 @@ export function capsFor(level: Level): { label: string; count: number; typed: bo
   const keys = parseKeys(level.solution);
   resetVim();
   const pane = new Pane(level.text, level.start);
-  pane.ex = { owns: (l) => /^(w|q|e|ls|b|vs|sp)/.test(l), run: () => {} };
+  pane.ex = { owns: (l) => /^(w|q|e|ls|b|vs|sp|r|h)/.test(l), run: () => {} };
   const out: { label: string; count: number; typed: boolean }[] = [];
   let afterCtrlW = false;
   for (const k of keys) {
@@ -140,6 +140,9 @@ export class PlayScreen implements Screen {
       this.say('Arrows? Up here we use h j k l. Your fingers will thank you in a week.');
       return;
     }
+    // Tab and Ctrl-i are the same key to Vim, so either follows the guide.
+    const vimPane = run instanceof TrekRun ? run.pane : run.work.pane;
+    if (token === '<Tab>' && vimPane.mode !== 'insert' && vimPane.mode !== 'replace' && !vimPane.cmdline) token = '<C-i>';
     const events = run.press(token) as (TrekEvent | BenchEvent)[];
     const silent = events.some((e) => ['move', 'bump', 'unlit'].includes(e.type));
     if (!silent) sfx.key();
@@ -155,11 +158,12 @@ export class PlayScreen implements Screen {
     switch (e.type) {
       case 'message': this.message = e.text; this.messageBad = /^E\d+|not|No /.test(e.text); break;
       case 'unlit': {
-        const known = e.key.length === 1 && /[iaoIAOxdcypP.vV]/.test(e.key);
+        const known = e.key.length === 1 && /[iaoIAOxdcypP.vVrRJ~]/.test(e.key);
         this.say(known ? 'Nothing to edit out here. This part is all about moving.' : `"${keyLabel(e.key)}" is not lit yet. Use the moves you have learned so far.`);
         break;
       }
       case 'bump': this.stumbles += 0.34; this.say('Ink! You cannot land there. Jump past it, or go around.'); break;
+      case 'cold': this.say('A moon ember. It comes loose only in the moonbeam, so bring this line to the middle: zz.'); break;
       case 'locked': this.say('The lantern is still shut. Collect every ember first.'); break;
       case 'ember': if (e.left === 0) this.say('That is all of them. The lantern is open.'); break;
       case 'page': this.app.foundPage(this.level.unit); break;

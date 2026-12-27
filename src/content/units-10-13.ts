@@ -116,7 +116,7 @@ export const unit11 = unit(11, {
 });
 
 export const unit12 = unit(12, {
-  name: 'The Dye Works', topic: ':s and :%s',
+  name: 'The Dye Works', topic: ':s :%s and :set ic',
   story: 'Vats of colour as deep as wells. Dip a page in and every red comes out blue. "Mind the flags," says Tilde, who is now slightly blue.',
   palette: { bg: '#0c2426', deep: '#124246', glow: '#ffdf91', accent: '#36d6c3' },
   levels: [
@@ -135,6 +135,13 @@ export const unit12 = unit(12, {
     }),
     bench('Only these lines', 'A range picks the lines: :2,4s means lines 2 to 4. Or select them with V first and type :s.', {
       uses: [':s', ':%s', 'V'], text: 'x = 0  # keep\nx = 1\nx = 2\nx = 3\nx = 4  # keep', goal: 'x = 0  # keep\ny = 1\ny = 2\ny = 3\nx = 4  # keep', solution: ':2,4s/x/y/<CR>',
+    }),
+    bench('Loud and quiet', 'Lamp, lamp and LAMP are three different words to Vim. :set ic tells it to stop minding.', {
+      cards: [':set'], guided: true, text: 'Lamp in the hall\nlamp on the stair\nLAMP, in capitals, in the attic', goal: 'wick in the hall\nwick on the stair\nwick, in capitals, in the attic', solution: ':set ic<CR>:%s/lamp/wick/<CR>',
+    }),
+    bench('In any voice', 'The same goes for /. Every line that mentions the blot has to go, however it is spelled.', {
+      uses: [':set', '/', 'n', '.', 'dd'], text: 'read the log\nBlot on page one\nwind the clock\nno BLOT on page two, yet\nfeed the owl\nthe blot, again\nsleep', goal: 'read the log\nwind the clock\nfeed the owl\nsleep',
+      solution: ':set ic<CR>/bl<CR>ddn.n.', hint: ':set ic first. Then search, dd, and the old rhythm: n, dot, n, dot.',
     }),
     bench('The Dyer', 'Boss. It has stained the whole config. A few good dips will do what fifty edits cannot.', {
       boss: 'The Dyer', uses: [':s', ':s-g', ':%s', 'dd'], text: T`

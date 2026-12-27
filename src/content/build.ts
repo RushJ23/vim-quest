@@ -52,7 +52,7 @@ interface Common {
   cards?: string[]; uses?: string[]; guided?: boolean; hint?: string; solution?: string;
 }
 interface TrekSpec extends Common {
-  text: string; start: string; embers: string[]; gate: string; ink?: string[]; page?: string; tide?: Tide; boss?: string;
+  text: string; start: string; embers: string[]; gate: string; ink?: string[]; page?: string; tide?: Tide; boss?: string; moons?: string[]; view?: number;
 }
 
 type Draft<L> = Omit<L, 'id' | 'unit'>;
@@ -64,9 +64,10 @@ const common = (title: string, brief: string, c: Common) => ({
 export function trek(title: string, brief: string, t: TrekSpec): Draft<Trek> {
   return {
     kind: 'trek', ...common(title, brief, t), text: t.text, start: spot(t.text, t.start),
-    solution: t.solution ?? '', tide: t.tide, boss: t.boss,
+    solution: t.solution ?? '', tide: t.tide, boss: t.boss, view: t.view,
     map: {
-      embers: t.embers.map((r) => spot(t.text, r)),
+      embers: [...t.embers, ...(t.moons ?? [])].map((r) => spot(t.text, r)),
+      moons: (t.moons ?? []).map((r) => spot(t.text, r)),
       ink: (t.ink ?? []).flatMap((r) => cells(t.text, r)),
       pages: t.page ? [spot(t.text, t.page)] : [],
       gate: spot(t.text, t.gate),
@@ -89,7 +90,7 @@ export function maze(title: string, brief: string, m: Common & { map: string; pr
   }).join('')).join('\n');
   return {
     kind: 'trek', ...common(title, brief, m), text, start: found.S[0], solution: m.solution ?? '', tide: m.tide,
-    map: { embers: found['*'], ink: found['#'], pages: found.P, gate: found.G[0] },
+    map: { embers: found['*'], ink: found['#'], pages: found.P, gate: found.G[0], moons: [] },
   };
 }
 

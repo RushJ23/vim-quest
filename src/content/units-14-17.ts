@@ -58,7 +58,7 @@ const TOWER = T`
     mind your head`;
 
 export const unit15 = unit(15, {
-  name: 'The Ribbon Tower', topic: 'Marks: m ` \'',
+  name: 'The Ribbon Tower', topic: 'Marks: m ` \' and Ctrl-o',
   story: 'Ten floors, no lift. Tilde pulls a spool of red ribbon from somewhere. "Tie one where you want to come back. The ribbon does the stairs."',
   palette: { bg: '#2b1018', deep: '#4d1c2b', glow: '#ffd9b0', accent: '#ff5d73' },
   levels: [
@@ -70,6 +70,13 @@ export const unit15 = unit(15, {
     }),
     trek('There and back', 'After any big jump, `` returns you to where you jumped from. Press it twice and you are back again.', {
       cards: ['``'], guided: true, text: TOWER, start: '4:loud', embers: ['9:mind', '0:ground'], gate: '4:loud', solution: 'G``gg``',
+    }),
+    trek('Older, newer', 'Vim keeps its own ribbons. Ctrl-o goes back through your jumps, Ctrl-i forward.', {
+      cards: ['C-o'], guided: true, text: TOWER, start: '4:loud', embers: ['4:loud', '0:ground'], gate: '9:mind', solution: 'Ggg<C-o><C-o><C-i>',
+    }),
+    trek('Errands', 'Down to the attic, back to the machines, up to the sea, home. You did not tie a ribbon. You do not need one.', {
+      uses: ['C-o', '``'], text: TOWER, start: '6:dares', embers: ['9:mind', '6:dares', '3:sea'], gate: '0:ground', solution: 'G<C-o>?sea<CR>gg',
+      hint: 'You start on an ember, but you have to come back to it. Jump away first, then Ctrl-o.',
     }),
     bench('From here to the ribbon', "A mark is a motion, so verbs take it. d'a deletes every line from here to the ribbon.", {
       uses: ['m', '`'], guided: true, text: T`
@@ -87,7 +94,7 @@ export const unit15 = unit(15, {
 });
 
 export const unit16 = unit(16, {
-  name: 'The Hall of Windows', topic: 'Buffers, splits, Ctrl-w',
+  name: 'The Hall of Windows', topic: 'Buffers, splits, Ctrl-w, :r, :help',
   story: 'A long room of windows, each looking on to a different page. "One flame, many rooms," says Tilde. "You can only stand in one, but you can keep them all lit."',
   palette: { bg: '#10182e', deep: '#1d2c52', glow: '#fff0b8', accent: '#7fd0ff' },
   levels: [
@@ -107,6 +114,19 @@ export const unit16 = unit(16, {
       uses: [':sp', 'C-w', 'y', 'p', 'q-cmd'], file: 'letter.txt', text: 'Dear moth,\nhere is the recipe:\nYours, Wick', goal: '', files: { 'recipe.txt': 'secret, do not share\noil, wick, spark\nsecret, do not share' },
       goalFiles: { 'letter.txt': 'Dear moth,\nhere is the recipe:\noil, wick, spark\nYours, Wick' }, endIn: 'letter.txt', endWindows: 1,
       solution: ':sp recipe.txt<CR>jyy:q<CR>jp', hint: 'Open recipe.txt in a split, yy the middle line, then :q closes that window.',
+    }),
+    bench('Copies', ':r pours another file in under your line. :w and a name saves a copy without leaving.', {
+      cards: [':r', ':w-name'], guided: true, file: 'letter.txt', text: 'Dear moth,\nYours, Wick', goal: '', files: { 'recipe.txt': 'oil\nwick\nspark' },
+      goalFiles: { 'letter.txt': 'Dear moth,\noil\nwick\nspark\nYours, Wick', 'copy.txt': 'Dear moth,\noil\nwick\nspark\nYours, Wick' }, solution: ':r recipe.txt<CR>:w copy.txt<CR>',
+    }),
+    bench('Ask the book', 'You will forget things. Everyone does. :help and the command opens its page, :q shuts it.', {
+      cards: [':help'], guided: true, file: 'quiz.txt', text: 'How many lines does 5J join?\nanswer: ', goal: '', files: { 'help.txt': 'J        Join lines. The next line moves up to the end\n         of this one, with one space between them.\n\n         With a count, join that many lines, and count\n         the one you are on: 3J turns three into one.\n\n         :q closes this window.' },
+      goalFiles: { 'quiz.txt': 'How many lines does 5J join?\nanswer: 5' }, endWindows: 1, solution: ':help J<CR>:q<CR>GA5<Esc>',
+    }),
+    bench('Night shift', 'Fill in the report from the two lists, then leave a copy called backup.txt for the morning.', {
+      uses: [':r', ':w-name', 'gg'], file: 'report.txt', text: 'Lamps:\nMoths:', goal: '', files: { 'lamps.txt': 'hall, lit\nattic, lit', 'moths.txt': 'Tilde, asleep' },
+      goalFiles: { 'report.txt': 'Lamps:\nhall, lit\nattic, lit\nMoths:\nTilde, asleep', 'backup.txt': 'Lamps:\nhall, lit\nattic, lit\nMoths:\nTilde, asleep' },
+      solution: ':r lamps.txt<CR>G:r moths.txt<CR>:w backup.txt<CR>', hint: ':r puts the text under the line you are on, so go to the right line first.',
     }),
     bench('Caretaker', 'Three rooms, one job each. Fix all three files and write them with :wa, then :qa.', {
       uses: [':e', ':ls', 'w-cmd'], file: 'hall.txt', text: 'lamp: off', goal: '', finish: 'wq', files: { 'stairs.txt': 'lamp: off', 'attic.txt': 'lamp: off' },

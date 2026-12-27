@@ -12,7 +12,7 @@ import type { Allowed } from './moves';
 import { isLit } from './moves';
 
 export type Rng = () => number;
-interface Draft { text: string; at?: Spot; keys: string; say: string; registers?: Record<string, string> }
+interface Draft { text: string; at?: Spot; keys: string; say: string; registers?: Record<string, string>; view?: number; moon?: boolean }
 type Gen = (r: Rng) => Draft;
 
 const NOUNS = 'lamp moth page shelf ink wick candle drawer ribbon atlas owl kettle ladder window clock bell globe key quill jar'.split(' ');
@@ -60,6 +60,15 @@ export const GENERATORS: Record<string, Gen> = {
   O: (r) => ({ text: lines(r, 2).join('\n'), keys: `O${pick(r, NOUNS)}<Esc>`, say: MATCH }),
   esc: (r) => ({ text: pick(r, NOUNS), keys: `is<Esc>`, say: MATCH }),
 
+  '{}': (r) => { const t = [2, 3, 2, 2].map((n) => lines(r, n).join('\n')).join('\n\n'); return r() < 0.5 ? { text: t, keys: pick(r, ['}', '}}', '}}}']), say: 'The gaps are the quick way.' } : { text: t, at: { line: 11, ch: 0 }, keys: pick(r, ['{', '{{']), say: 'Back up, gap by gap.' }; },
+  'C-d': (r) => { const t = lines(r, 34).join('\n'); const n = pick(r, [2, 3]); return r() < 0.5 ? { text: t, view: 11, keys: '<C-d>'.repeat(n), say: 'Down, half a screen at a time.' } : { text: t, view: 11, at: { line: 28, ch: 0 }, keys: '<C-u>'.repeat(n), say: 'Up, half a screen at a time.' }; },
+  zz: (r) => ({ text: lines(r, 30).join('\n'), view: 11, keys: `${int(r, 13, 15)}Gzz`, moon: true, say: 'Get to the moon ember, then bring it into the light.' }),
+  r: (r) => { const w = pick(r, NOUNS); const i = int(r, 0, w.length - 1); return { text: `the ${w.slice(0, i)}?${w.slice(i + 1)} ${pick(r, VERBS)}`, at: { line: 0, ch: 4 + i }, keys: `r${w[i]}`, say: 'One letter, one swap.' }; },
+  '~': (r) => ({ text: phrase(r), at: { line: 0, ch: 4 }, keys: pick(r, ['~', '~w~']), say: 'Fix the capitals.' }),
+  J: (r) => ({ text: some(r, NOUNS, 3).join(',\n  '), keys: 'JJ', say: 'All on one line.' }),
+  R: (r) => { const [a, b] = some(r, ['open', 'shut', 'dark', 'glow', 'cold', 'warm'], 2); const t = `| ${pick(r, NOUNS)} | ${a} |`; return { text: t, at: { line: 0, ch: t.lastIndexOf(a) }, keys: `R${b}<Esc>`, say: 'Type over the old word.' }; },
+  ':set': (r) => { const [a, b] = some(r, NOUNS, 2); return { text: `${a} one\n${a.toUpperCase()} two\n${a[0].toUpperCase()}${a.slice(1)} three`, keys: `:set ic<CR>:%s/${a}/${b}/<CR>`, say: 'Every one of them, capitals or not.' }; },
+  'C-o': (r) => ({ text: lines(r, 9).join('\n'), at: { line: 3, ch: int(r, 4, 9) }, keys: 'Gix<Esc><C-o>ay<Esc>', say: 'An x at the start of the last line, then back here for a y.' }),
   x: (r) => { const w = pick(r, NOUNS); return { text: `a ${w[0]}${w} here`, at: { line: 0, ch: 2 }, keys: 'x', say: MATCH }; },
   dd: (r) => { const n = int(r, 1, 3); const t = lines(r, 6); for (let i = 1; i <= n; i++) t[i] = 'blot blot blot'; return { text: t.join('\n'), at: { line: 1, ch: 0 }, keys: `${n > 1 ? n : ''}dd`, say: 'Remove the blots.' }; },
   d: (r) => { const [a, b] = some(r, NOUNS, 2); return pick<Draft>(r, [
@@ -115,6 +124,7 @@ export function makeDrill(id: string, known: string[], rng: Rng = Math.random): 
     const start = d.at ?? { line: 0, ch: 0 };
     resetVim();
     const pane = new Pane(d.text, start);
+    if (d.view) pane.showOnly(d.view);
     for (const [n, t] of Object.entries(d.registers ?? {})) setRegister(n, t);
     parseKeys(d.keys).forEach((k) => pane.press(k));
     const end = pane.cursor;
@@ -131,7 +141,7 @@ export function makeDrill(id: string, known: string[], rng: Rng = Math.random): 
       if (after === d.text) {
         // Counted drills only make sense once counts are lit.
         if (/^\d/.test(d.keys) && !isLit([d.keys[0]], allowedFor(known))) { d.keys = d.keys.slice(1).repeat(Number(d.keys[0])); }
-        return { ...base, solution: d.keys, kind: 'trek', map: { embers: [], ink: [], pages: [], gate: end } };
+        return { ...base, solution: d.keys, kind: 'trek', view: d.view, map: { embers: d.moon ? [end] : [], moons: d.moon ? [end] : [], ink: [], pages: [], gate: end } };
       }
     }
     if (after === d.text) continue;

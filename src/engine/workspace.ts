@@ -18,7 +18,7 @@ export type ExEvent =
   /** A command for the game itself, such as ":hint". */
   | { type: 'game'; command: string };
 
-const EX = /^\s*(w|write|wa|wall|q|quit|clo|close|qa|qall|wq|x|xit|wqa|xa|e|edit|sp|split|new|vs|vsp|vsplit|on|only|winc|wincmd|ls|buffers|files|b|buffer|bn|bnext|bp|bprevious)(!|\s|\d|$)/;
+const EX = /^\s*(w|write|wa|wall|q|quit|clo|close|qa|qall|wq|x|xit|wqa|xa|e|edit|sp|split|new|vs|vsp|vsplit|on|only|winc|wincmd|ls|buffers|files|b|buffer|bn|bnext|bp|bprevious|r|read|h|help)(!|\s|\d|$)/;
 /** Commands for the game rather than for Vim. They cost no keystrokes. */
 export const GAME_COMMANDS = /^\s*(hint|restart|map|mute|cheat|drills|help|solve)\s*$/;
 
@@ -211,6 +211,12 @@ export class Workspace {
   // ---- command line ----
 
   private ex(line: string): void {
+    // Levels that teach :help bring a page of it. Elsewhere it opens the cheat sheet.
+    if (/^\s*h(elp)?(\s|$)/.test(line)) {
+      if (!this.disk.has('help.txt')) this.opts.onEx?.({ type: 'game', command: 'help' });
+      else if (this.active.buffer !== 'help.txt') this.split('column', 'help.txt');
+      return;
+    }
     if (GAME_COMMANDS.test(line)) return this.opts.onEx?.({ type: 'game', command: line.trim() });
     const [, cmd, bang, arg] = /^\s*([a-zA-Z]*)(!?)\s*(.*?)\s*$/.exec(line) ?? [];
     const emit = (e: ExEvent) => this.opts.onEx?.(e);
@@ -225,6 +231,12 @@ export class Workspace {
     const list = [...this.buffers.keys()];
     switch (cmd) {
       case 'w': case 'write':
+        if (arg && arg !== name) {
+          if (this.fileNames.includes(arg) && !bang) { this.message = 'E13: File exists (add ! to override)'; return; }
+          this.disk.set(arg, this.textOf(name));
+          this.message = `"${arg}" [New] written`;
+          return;
+        }
         write(name);
         this.message = `"${name}" written`;
         emit({ type: 'write', file: name });
@@ -244,6 +256,14 @@ export class Workspace {
         emit({ type: 'write', file: name });
         if (cmd.endsWith('a')) emit({ type: 'quit', forced: false }); else quit(false);
         return;
+      case 'r': case 'read': {
+        if (!this.fileNames.includes(arg)) { this.message = arg ? `E484: Can't open file ${arg}` : 'E32: No file name'; return; }
+        const at = this.pane.view.state.doc.line(this.pane.cursor.line + 1).to;
+        const text = this.textOf(arg);
+        this.pane.insertAt(at, `\n${text}`);
+        this.pane.setCursor({ line: this.pane.cursor.line + 1, ch: /^\s*/.exec(text)![0].length });
+        return;
+      }
       case 'e': case 'edit':
         if (arg) this.open(arg);
         else if (bang) { const b = this.buffers.get(name)!; this.pane.loadText(b.saved === '\0' ? b.text : b.saved); }

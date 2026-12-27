@@ -158,7 +158,9 @@ export class Pane {
     const { line } = this.cursor;
     const off = line < this.top ? this.top - line : line - (this.top + this.rows - 1);
     if (off <= 0) return;
-    if (off >= Math.floor(this.rows / 2)) this.top = Math.max(0, Math.min(line - Math.floor(this.rows / 2), Math.max(0, this.lines.length - this.rows)));
+    // Vim centres sooner going up than down. Measured in Vim 9.1.
+    const half = Math.floor(this.rows / 2);
+    if (off >= (line < this.top ? half - 1 : half + 2)) this.top = Math.max(0, Math.min(line - Math.floor(this.rows / 2), Math.max(0, this.lines.length - this.rows)));
     else this.top = line < this.top ? line : line - this.rows + 1;
   }
 
@@ -235,6 +237,9 @@ export class Pane {
     this.view.dispatch(this.view.state.update(spec, { userEvent: fresh ? 'input.type.compose.start' : 'input.type.compose' }));
   }
   private edit(text: string) { this.dispatchEdit(this.view.state.replaceSelection(text)); }
+
+  /** Put text in from outside, as one undo step. */
+  insertAt(from: number, insert: string) { this.view.dispatch({ changes: { from, insert }, userEvent: 'input.read' }); }
 
   private erase(dir: -1 | 1): boolean {
     const { state } = this.view;

@@ -1,10 +1,11 @@
 import './setup';
 import { expect, it } from 'vitest';
 import { Motions, type Find } from '../scripts/motions';
+import { parseKeys } from '../src/engine/keys';
 import { Pane, installClipboard, resetVim } from '../src/engine/pane';
 
 const TEXT = 'foo.bar(baz, [1]) -- x\n\n  if (a) { b; }\n\t\nlast_word  end!';
-const SIMPLE = ['h', 'l', 'j', 'k', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '%', 'fa', 'Fa', 't)', 'T(', 'f '];
+const SIMPLE = ['h', 'l', 'j', 'k', 'w', 'b', 'e', 'W', 'B', 'E', '0', '^', '$', 'gg', 'G', '%', 'fa', 'Fa', 't)', 'T(', 'f ', '}', '{'];
 
 it('the solver model lands where the engine does, from every cell', () => {
   installClipboard();
@@ -21,7 +22,7 @@ it('the solver model lands where the engine does, from every cell', () => {
           // A word motion that runs out of text goes as far as it can; the solver ignores those.
           if (!want) continue;
           pane.setCursor({ line, ch });
-          [...String(count || ''), ...m].forEach((k) => pane.press(k));
+          [...String(count || ''), ...parseKeys(m)].forEach((k) => pane.press(k));
           const got = pane.cursor;
           expect([got.line, got.ch], `${count || ''}${m} from ${line}:${ch}`).toEqual(want);
         }

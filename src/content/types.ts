@@ -6,6 +6,8 @@ export interface TrekMap {
   ink: Spot[];
   pages: Spot[];
   gate: Spot;
+  /** Embers that only come loose while their line is in the middle of the window. */
+  moons: Spot[];
 }
 
 /** Ink that floods the trek, one line for every `every` keystrokes. */
@@ -36,6 +38,8 @@ export interface Trek extends Base {
   map: TrekMap;
   tide?: Tide;
   boss?: string;
+  /** Lines on screen at once, when the page is taller than that. */
+  view?: number;
 }
 
 export interface Bench extends Base {

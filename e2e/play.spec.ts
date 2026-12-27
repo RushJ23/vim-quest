@@ -70,7 +70,7 @@ test('mistakes, hints, restart and quitting to the map', async ({ page }) => {
 test('a boss can beat you, and :solve shows how it is done', async ({ page }) => {
   await seed(page, { unlocked: true });
   await page.goto('/');
-  await pressKeys(page, '4G5j<CR>'); // Inkfall
+  await pressKeys(page, '4G9j<CR>'); // Inkfall
   await pressKeys(page, 'llllllllllllllllllll');
   await expect(result(page)).toHaveText('Snuffed out');
   await page.keyboard.press('s');
