@@ -2,12 +2,14 @@
 
 [![CI](https://github.com/RushJ23/vim-quest/actions/workflows/ci.yml/badge.svg)](https://github.com/RushJ23/vim-quest/actions/workflows/ci.yml)
 
-A browser game that teaches Vim by playing it. You are the last flame in a dark archive, and the only way to move is with real Vim keys. Free, offline, no account.
+A browser game that teaches Vim by playing it. You are the last flame in a dark archive, and the only way to move is with real Vim keys. Free, no account.
 
 ![A tide level, then recording a macro](docs/img/play.gif)
 
 ## Play
-Needs Node 22.13 or newer.
+**[Play it in your browser](https://rushj23.github.io/vim-quest/)**. Nothing to install. You need a keyboard and a wide window.
+
+To run it on your own machine, you need Node 22.13 or newer:
 ```bash
 npm ci
 npm run dev
